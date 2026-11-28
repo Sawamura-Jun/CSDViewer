@@ -52,18 +52,21 @@ internal sealed class DocuWorksDocument : IDisposable
         }
     }
 
-    internal BitmapSource RenderPage(int page)
+    internal BitmapSource RenderPage(int page, int dpi, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var options = new ImageOptions
         {
             Size = Marshal.SizeOf<ImageOptions>(),
-            Dpi = ViewerSettings.RenderDpi,
+            Dpi = dpi,
             Color = ColorImage
         };
 
         CheckResult(ConvertPageToImageHandle(handle, page, out IntPtr imageHandle, ref options));
         try
         {
+            // SDKの描画中にキャンセルされた場合は、画像のコピーやデコードを省略する。
+            cancellationToken.ThrowIfCancellationRequested();
             IntPtr dib = GlobalLock(imageHandle);
             if (dib == IntPtr.Zero)
                 throw new IOException("ページ画像を読み取れませんでした。");

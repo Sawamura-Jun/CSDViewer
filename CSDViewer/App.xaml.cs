@@ -1,14 +1,18 @@
-﻿using System.Configuration;
-using System.Data;
 using System.Windows;
 
-namespace CSDViewer
-{
-    /// <summary>
-    /// Interaction logic for App.xaml
-    /// </summary>
-    public partial class App : Application
-    {
-    }
+namespace CSDViewer;
 
+public partial class App : Application
+{
+    protected override async void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        var window = new MainWindow();
+        MainWindow = window;
+        window.Show();
+
+        if (e.Args.Length > 0)
+            await window.OpenDocumentAsync(e.Args[0]);
+    }
 }

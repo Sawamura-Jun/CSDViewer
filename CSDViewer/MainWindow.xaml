@@ -7,16 +7,16 @@
         Height="{x:Static local:ViewerSettings.WindowHeight}"
         MinWidth="{x:Static local:ViewerSettings.MinimumWindowWidth}"
         MinHeight="{x:Static local:ViewerSettings.MinimumWindowHeight}"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen"
+        AllowDrop="True"
+        PreviewDragOver="Window_PreviewDragOver"
+        PreviewDrop="Window_PreviewDrop"
+        PreviewKeyDown="Window_PreviewKeyDown">
     <Window.CommandBindings>
         <CommandBinding Command="ApplicationCommands.Open" CanExecute="CanOpenDocument" Executed="OpenDocument" />
         <CommandBinding Command="NavigationCommands.PreviousPage" CanExecute="CanGoToPreviousPage" Executed="GoToPreviousPage" />
         <CommandBinding Command="NavigationCommands.NextPage" CanExecute="CanGoToNextPage" Executed="GoToNextPage" />
     </Window.CommandBindings>
-    <Window.InputBindings>
-        <KeyBinding Key="PageUp" Command="NavigationCommands.PreviousPage" />
-        <KeyBinding Key="PageDown" Command="NavigationCommands.NextPage" />
-    </Window.InputBindings>
 
     <Grid>
         <Grid.RowDefinitions>
@@ -50,9 +50,16 @@
         <Border Grid.Row="1" Background="#191919" BorderBrush="#383838" BorderThickness="0,1" ClipToBounds="True">
             <Grid>
                 <TextBlock x:Name="EmptyDocumentText" HorizontalAlignment="Center" VerticalAlignment="Center"
-                           Foreground="#C4C4C4" Text="DocuWorks文書（.xdw）とバインダー（.xbd）を開けます。" />
-                <Image x:Name="DocumentPageImage" Margin="{x:Static local:ViewerSettings.PageMargin}"
-                       Stretch="Uniform" AutomationProperties.Name="文書ページ" />
+                           Foreground="#C4C4C4" Text="DocuWorksファイル（.xdw／.xbd）をドロップして開けます。" />
+                <Canvas x:Name="PageCanvas" Margin="{x:Static local:ViewerSettings.PageMargin}"
+                        Background="Transparent" ClipToBounds="True"
+                        SizeChanged="PageCanvas_SizeChanged" PreviewMouseWheel="PageCanvas_PreviewMouseWheel">
+                    <Image x:Name="DocumentPageImage" Stretch="Fill" AutomationProperties.Name="文書ページ">
+                        <Image.RenderTransform>
+                            <MatrixTransform x:Name="PageTransform" />
+                        </Image.RenderTransform>
+                    </Image>
+                </Canvas>
             </Grid>
         </Border>
 
