@@ -8,10 +8,14 @@ public static class ViewerSettings
 {
     public const string ApplicationName = "CSDViewer";
     public const string ApplicationTitle = ApplicationName + " v0.1.0";
-    public const double WindowWidth = 1080;
-    public const double WindowHeight = 760;
-    public const double MinimumWindowWidth = 480;
-    public const double MinimumWindowHeight = 320;
+    public const double WindowWidth = 1000;
+    public const double WindowHeight = 708;
+    public const double MinimumWindowWidth = 600;
+    public const double MinimumWindowHeight = 400;
+    // タスクバーを含むモニター全体に対する、起動時のウィンドウ寸法の割合。
+    internal const double StartupLandscapeWindowWidthRatio = 2.0 / 3.0;
+    internal const double StartupPortraitWindowHeightRatio = 0.93;
+    internal const double CtrlWheelWindowScaleFactor = 1.12;
 
     public const double UiFontSize = 12;
     public const double TitleBarSeparatorHeight = 1;

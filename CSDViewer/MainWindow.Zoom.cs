@@ -30,6 +30,28 @@ public partial class MainWindow
 
     private bool HasPageCanvasSize => PageCanvas.ActualWidth > 0 && PageCanvas.ActualHeight > 0;
 
+    private void Window_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if ((Keyboard.Modifiers & ModifierKeys.Control) == 0)
+            return;
+
+        // ページ側のホイール処理に届く前に、ウィンドウのサイズ変更として扱う。
+        e.Handled = true;
+        if (isBusy || WindowState != WindowState.Normal || e.Delta == 0 || !HasPageCanvasSize)
+            return;
+
+        var (center, workArea, _) = WindowScreen.GetResizeArea(this);
+        var currentSize = new Size(ActualWidth, ActualHeight);
+        var maximumSize = new Size(Math.Min(MaxWidth, workArea.Width), Math.Min(MaxHeight, workArea.Height));
+        Size size = WindowSizing.GetWheelSize(currentSize, PageCanvas.RenderSize,
+            new Size(MinWidth, MinHeight), maximumSize, e.Delta);
+        if (size == currentSize)
+            return;
+
+        StopPanning();
+        ApplyWindowBounds(WindowSizing.CenteredBounds(center, size, workArea), userRequested: true);
+    }
+
     private void ZoomWithWindow(Point anchor, int delta, Size pageSize)
     {
         if (delta == 0 || !HasPageCanvasSize)
@@ -87,7 +109,7 @@ public partial class MainWindow
         // 浮動小数点の微小な誤差で切り上げ後の寸法が1増えるのを防ぐ。
         double contentWidth = Math.Ceiling(Math.Round(pageWidth + padding, 6));
         double contentHeight = Math.Ceiling(Math.Round(pageHeight + padding, 6));
-        var (center, workArea) = WindowScreen.GetResizeArea(this, alignVisibleFrame: zoomScale.HasValue);
+        var (center, workArea, _) = WindowScreen.GetResizeArea(this, alignVisibleFrame: zoomScale.HasValue);
         double maxWidth = zoomScale.HasValue ? Math.Max(MinWidth, workArea.Width) : MaxWidth;
         double maxHeight = zoomScale.HasValue ? Math.Max(MinHeight, workArea.Height) : MaxHeight;
         isResizingToPage = true;
@@ -100,15 +122,11 @@ public partial class MainWindow
             {
                 double width = Math.Clamp(contentWidth + Math.Max(0, ActualWidth - PageCanvas.ActualWidth), MinWidth, maxWidth);
                 double height = Math.Clamp(contentHeight + Math.Max(0, ActualHeight - PageCanvas.ActualHeight), MinHeight, maxHeight);
-                double left = Math.Clamp(center.X - width / 2, workArea.Left, Math.Max(workArea.Left, workArea.Right - width));
-                double top = Math.Clamp(center.Y - height / 2, workArea.Top, Math.Max(workArea.Top, workArea.Bottom - height));
-                if (Width == width && Height == height && Left == left && Top == top)
+                Rect bounds = WindowSizing.CenteredBounds(center, new Size(width, height), workArea);
+                if (Width == bounds.Width && Height == bounds.Height && Left == bounds.X && Top == bounds.Y)
                     break;
 
-                Width = width;
-                Height = height;
-                Left = left;
-                Top = top;
+                ApplyWindowBounds(bounds, userRequested: true);
                 UpdateLayout();
             }
         }

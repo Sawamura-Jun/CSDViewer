@@ -30,6 +30,12 @@ internal sealed class DocuWorksSession : IDisposable
         worker = ready.Task;
     }
 
+    internal Task<Size> ReadFirstPageSizeAsync(string path) => RunAsync(() =>
+    {
+        using var startupDocument = DocuWorksDocument.Open(path);
+        return startupDocument.GetPageReferenceSize(ViewerSettings.FirstPage);
+    });
+
     internal Task<(int PageCount, RenderedPage FirstPage)> OpenAsync(string path, PageRenderTarget target) => RunAsync(() =>
     {
         var nextDocument = DocuWorksDocument.Open(path);

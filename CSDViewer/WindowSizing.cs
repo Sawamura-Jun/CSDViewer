@@ -1,0 +1,64 @@
+using System.Windows;
+
+namespace CSDViewer;
+
+internal static class WindowSizing
+{
+    internal static bool IsLandscape(Size pageSize) => pageSize.Width >= pageSize.Height;
+
+    internal static Rect StartupBounds(Size pageSize, Size chromeSize, Size minimumSize, Size monitorSize, Rect workArea)
+    {
+        double maxWidth = Math.Max(minimumSize.Width, workArea.Width);
+        double maxHeight = Math.Max(minimumSize.Height, workArea.Height);
+        double width;
+        double height;
+        // 基準側は枠を含む寸法、もう一方はページ表示領域の縦横比から求める。
+        if (IsLandscape(pageSize))
+        {
+            width = Math.Clamp(monitorSize.Width * ViewerSettings.StartupLandscapeWindowWidthRatio, minimumSize.Width, maxWidth);
+            height = Math.Max(1, width - chromeSize.Width) * pageSize.Height / pageSize.Width + chromeSize.Height;
+        }
+        else
+        {
+            height = Math.Clamp(monitorSize.Height * ViewerSettings.StartupPortraitWindowHeightRatio, minimumSize.Height, maxHeight);
+            width = Math.Max(1, height - chromeSize.Height) * pageSize.Width / pageSize.Height + chromeSize.Width;
+        }
+
+        var size = new Size(Math.Clamp(width, minimumSize.Width, maxWidth), Math.Clamp(height, minimumSize.Height, maxHeight));
+        var center = new Point(workArea.Left + workArea.Width / 2, workArea.Top + workArea.Height / 2);
+        return CenteredBounds(center, size, workArea);
+    }
+
+    internal static Size GetWheelSize(Size currentSize, Size viewportSize, Size minimumSize, Size maximumSize, int delta)
+    {
+        // ツールバーなどの寸法を除いたページ表示領域を、CSTViewerと同じ刻みで拡大縮小する。
+        double chromeWidth = Math.Max(0, currentSize.Width - viewportSize.Width);
+        double chromeHeight = Math.Max(0, currentSize.Height - viewportSize.Height);
+        double minWidth = Math.Max(1, minimumSize.Width - chromeWidth);
+        double minHeight = Math.Max(1, minimumSize.Height - chromeHeight);
+        double maxWidth = Math.Max(minWidth, maximumSize.Width - chromeWidth);
+        double maxHeight = Math.Max(minHeight, maximumSize.Height - chromeHeight);
+        double steps = Math.Max(1, Math.Floor(Math.Abs((double)delta) / ViewerSettings.MouseWheelDeltaPerStep));
+        double factor = Math.Pow(ViewerSettings.CtrlWheelWindowScaleFactor, delta > 0 ? steps : -steps);
+
+        if (delta < 0)
+        {
+            // 先に最小寸法へ達する辺に合わせ、縮小前の表示領域の縦横比を保つ。
+            double minimumScale = Math.Max(minWidth / viewportSize.Width, minHeight / viewportSize.Height);
+            if (minimumScale >= 1)
+                return currentSize;
+            factor = Math.Max(factor, minimumScale);
+        }
+
+        return new Size(
+            Math.Clamp(Math.Round(viewportSize.Width * factor), minWidth, maxWidth) + chromeWidth,
+            Math.Clamp(Math.Round(viewportSize.Height * factor), minHeight, maxHeight) + chromeHeight);
+    }
+
+    internal static Rect CenteredBounds(Point center, Size size, Rect workArea)
+    {
+        double left = Math.Clamp(center.X - size.Width / 2, workArea.Left, Math.Max(workArea.Left, workArea.Right - size.Width));
+        double top = Math.Clamp(center.Y - size.Height / 2, workArea.Top, Math.Max(workArea.Top, workArea.Bottom - size.Height));
+        return new Rect(new Point(left, top), size);
+    }
+}

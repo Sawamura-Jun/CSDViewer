@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     private int pageCount;
     private bool isBusy;
     private bool closeWhenReady;
+    private bool isClosed;
     private Point? panPointer;
 
     public MainWindow()
@@ -72,6 +73,27 @@ public partial class MainWindow : Window
             await session.OpenInViewerAsync();
             closeWhenReady = true;
         });
+    }
+
+    internal async Task PrepareStartupDocumentAsync(string path)
+    {
+        Size pageSize;
+        try
+        {
+            pageSize = await session.ReadFirstPageSizeAsync(path);
+        }
+        catch (OperationCanceledException) when (isClosed)
+        {
+            return;
+        }
+        catch (Exception error) when (IsDocuWorksApiUnavailable(error) || IsDocumentOperationError(error))
+        {
+            // 寸法を取得できない場合は既定サイズで起動し、通常の読み込み処理でエラーを表示する。
+            return;
+        }
+
+        if (!isClosed)
+            ApplyAutomaticPageWindowSize(pageSize);
     }
 
     internal async Task OpenDocumentAsync(string path)
@@ -178,20 +200,24 @@ public partial class MainWindow : Window
 
         await RunDocumentOperationAsync($"{page}ページ目を描画しています…", "ページを表示できませんでした。", async () =>
         {
-            ShowPage(await session.RenderFittedPageAsync(page, GetPageRenderTarget()));
+            ShowPage(await session.RenderFittedPageAsync(page, GetPageRenderTarget()), resizeForOrientationChange: true);
             currentPage = page;
             UpdatePageNumber();
         });
     }
 
-    private void ShowPage(RenderedPage page)
+    private void ShowPage(RenderedPage page, bool resizeForOrientationChange = false)
     {
+        Size? previousPageSize = fittedPage?.ReferenceSize;
         fittedPage = page;
         displayedDpi = page.Dpi;
         DocumentPageImage.Source = page.Image;
         DocumentPageImage.Width = page.ReferenceSize.Width;
         DocumentPageImage.Height = page.ReferenceSize.Height;
         viewport.SetPageSize(page.ReferenceSize);
+        if (resizeForOrientationChange && previousPageSize is { } previous)
+            ResizeWindowForPageOrientation(previous, page.ReferenceSize);
+
         ApplyPageTransform();
         UpdateZoomStatus();
         UpdateSettledBitmapScaling();
@@ -319,12 +345,11 @@ public partial class MainWindow : Window
             await operation();
             UpdateStatus(documentPath ?? ViewerSettings.OpenDocumentHint);
         }
-        catch (Exception error) when (error is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException)
+        catch (Exception error) when (IsDocuWorksApiUnavailable(error))
         {
             UpdateStatus($"{failure} 対応するDocuWorks x64 APIが見つかりません。");
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or FileFormatException
-            or OutOfMemoryException or Win32Exception or System.Security.SecurityException)
+        catch (Exception error) when (IsDocumentOperationError(error))
         {
             UpdateStatus($"{failure} {error.Message}");
         }
@@ -342,6 +367,13 @@ public partial class MainWindow : Window
                 ScheduleDetailRender();
         }
     }
+
+    private static bool IsDocuWorksApiUnavailable(Exception error) =>
+        error is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException;
+
+    private static bool IsDocumentOperationError(Exception error) =>
+        error is IOException or UnauthorizedAccessException or FileFormatException
+            or OutOfMemoryException or Win32Exception or System.Security.SecurityException;
 
     private void UpdatePageNumber()
     {
@@ -376,6 +408,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        isClosed = true;
         StopPanning();
         CancelDetailRender();
         session.Dispose();
