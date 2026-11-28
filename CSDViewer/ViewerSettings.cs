@@ -5,7 +5,8 @@ namespace CSDViewer;
 
 public static class ViewerSettings
 {
-    public const string ApplicationTitle = "CSDViewer v0.1.0";
+    public const string ApplicationName = "CSDViewer";
+    public const string ApplicationTitle = ApplicationName + " v0.1.0";
     public const double WindowWidth = 1080;
     public const double WindowHeight = 760;
     public const double MinimumWindowWidth = 480;
@@ -17,6 +18,13 @@ public static class ViewerSettings
     public const string ToolbarIconFontFamily = "Segoe Fluent Icons";
     public const double ToolbarIconSize = 18;
     public const string OpenDocumentHint = "DocuWorksファイルを開いてください。";
+
+    internal const string TrayIconResourceName = "CSDViewer.Assets.CSDViewer.ico";
+    internal const string TrayMenuFontFamily = "Segoe UI";
+    internal const string TrayMenuBackground = "#2B2B2B";
+    internal const string TrayMenuForeground = "#E6E6E6";
+    internal const string TrayMenuHoverBackground = "#3D3D3D";
+    internal const string TrayMenuBorder = "#454545";
 
     public static Color ToolbarButtonHoverBackground { get; } = Color.FromRgb(61, 61, 61);
     public static Thickness MainToolbarMargin { get; } = new(12, 10, 12, 6);

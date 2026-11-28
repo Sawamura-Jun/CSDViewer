@@ -50,7 +50,7 @@ public partial class MainWindow : Window
         if (isBusy)
             return;
 
-        var dialog = new OpenFileDialog { Filter = ViewerSettings.DocumentFilter };
+        var dialog = new OpenFileDialog { Filter = ViewerSettings.DocumentFilter, RestoreDirectory = true };
         if (dialog.ShowDialog(this) != true)
             return;
 
@@ -74,7 +74,7 @@ public partial class MainWindow : Window
         if (isBusy)
             return;
 
-        if (!IsSupportedDocument(path))
+        if (!StartupDocumentPaths.IsSupported(path))
         {
             UpdateStatus("DocuWorksファイル（.xdw／.xbd）を指定してください。");
             return;
@@ -85,7 +85,6 @@ public partial class MainWindow : Window
             string fullPath;
             try
             {
-                // 起動引数の相対パスを、起動元のフォルダーを基準に解決する。
                 fullPath = Path.GetFullPath(path);
             }
             catch (Exception error) when (error is ArgumentException or NotSupportedException)
@@ -124,15 +123,8 @@ public partial class MainWindow : Window
         !isBusy && (e.AllowedEffects & DragDropEffects.Copy) != 0
             && e.Data.GetDataPresent(DataFormats.FileDrop)
             && e.Data.GetData(DataFormats.FileDrop) is string[] paths
-            ? paths.FirstOrDefault(IsSupportedDocument)
+            ? paths.FirstOrDefault(StartupDocumentPaths.IsSupported)
             : null;
-
-    private static bool IsSupportedDocument(string path)
-    {
-        string? extension = Path.GetExtension(path);
-        return string.Equals(extension, ".xdw", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(extension, ".xbd", StringComparison.OrdinalIgnoreCase);
-    }
 
     private async void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
@@ -358,6 +350,8 @@ public partial class MainWindow : Window
         StopPanning();
         CancelDetailRender();
         session.Dispose();
+        fittedPage = null;
+        DocumentPageImage.Source = null;
         base.OnClosed(e);
     }
 }
