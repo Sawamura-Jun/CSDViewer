@@ -9,6 +9,33 @@ namespace CSDViewer;
 internal static class WindowScreen
 {
     private const uint DwmExtendedFrameBounds = 9;
+    private const uint NoZOrderOrActivation = 0x0004 | 0x0010;
+
+    internal static Rect GetPixelBounds(nint handle) => GetWindowRect(handle, out var bounds) ? bounds.ToRect() : Rect.Empty;
+
+    internal static Point GetPixelCenter(Window window)
+    {
+        Rect bounds = GetPixelBounds(new WindowInteropHelper(window).Handle);
+        return bounds.IsEmpty ? new Point() : new Point(
+            Math.Floor(bounds.Left + bounds.Width / 2), Math.Floor(bounds.Top + bounds.Height / 2));
+    }
+
+    internal static Screen ScreenAt(Point pixel) => Screen.FromPoint(new System.Drawing.Point((int)pixel.X, (int)pixel.Y));
+
+    internal static Rect GetOuterPixelBounds(nint handle, Rect visibleBounds)
+    {
+        if (!GetWindowRect(handle, out var outer) || DwmGetWindowAttribute(handle, DwmExtendedFrameBounds,
+            out var frame, Marshal.SizeOf<NativeRect>()) < 0 || frame.Right <= frame.Left || frame.Bottom <= frame.Top)
+            return visibleBounds;
+
+        // DWMの表示枠と実際のウィンドウ枠の差を補正し、左右に隙間ができないようにする。
+        return new Rect(visibleBounds.Left + outer.Left - frame.Left, visibleBounds.Top + outer.Top - frame.Top,
+            visibleBounds.Width + frame.Left - outer.Left + outer.Right - frame.Right,
+            visibleBounds.Height + frame.Top - outer.Top + outer.Bottom - frame.Bottom);
+    }
+
+    internal static void SetPixelBounds(nint handle, Rect bounds) => SetWindowPos(handle, 0,
+        (int)bounds.Left, (int)bounds.Top, (int)bounds.Width, (int)bounds.Height, NoZOrderOrActivation);
 
     internal static Size GetClientSize(Window window)
     {
@@ -51,9 +78,19 @@ internal static class WindowScreen
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct NativeRect
+    internal struct NativeRect
     {
         public int Left, Top, Right, Bottom;
+
+        internal NativeRect(Rect bounds)
+        {
+            Left = (int)bounds.Left;
+            Top = (int)bounds.Top;
+            Right = (int)bounds.Right;
+            Bottom = (int)bounds.Bottom;
+        }
+
+        internal readonly Rect ToRect() => new(Left, Top, Right - Left, Bottom - Top);
     }
 
     [DllImport("user32.dll")]
@@ -63,6 +100,10 @@ internal static class WindowScreen
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetClientRect(IntPtr handle, out NativeRect bounds);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(nint handle, nint after, int x, int y, int width, int height, uint flags);
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmGetWindowAttribute(IntPtr handle, uint attribute, out NativeRect bounds, int size);

@@ -40,6 +40,10 @@
         <CommandBinding Command="{x:Static local:MainWindow.FitPageCommand}" CanExecute="CanFitPage" Executed="FitPage" />
         <CommandBinding Command="NavigationCommands.PreviousPage" CanExecute="CanGoToPreviousPage" Executed="GoToPreviousPage" />
         <CommandBinding Command="NavigationCommands.NextPage" CanExecute="CanGoToNextPage" Executed="GoToNextPage" />
+        <CommandBinding Command="{x:Static local:MainWindow.PreviousFileCommand}"
+                        CanExecute="CanGoToPreviousFile" Executed="GoToPreviousFile" />
+        <CommandBinding Command="{x:Static local:MainWindow.NextFileCommand}"
+                        CanExecute="CanGoToNextFile" Executed="GoToNextFile" />
     </Window.CommandBindings>
 
     <Grid>
@@ -76,6 +80,27 @@
                     <ToolTip FontSize="{x:Static local:ViewerSettings.UiFontSize}" Content="ファイルを開く (Ctrl+O)" />
                 </Button.ToolTip>
             </Button>
+            <Button x:Name="NewWindowButton" Click="NewWindowButton_Click"
+                    AutomationProperties.Name="新しいウィンドウ" AutomationProperties.AcceleratorKey="Ctrl+Shift+N"
+                    MinWidth="0" MinHeight="0" Height="{x:Static local:ViewerSettings.ToolbarButtonHeight}"
+                    Margin="{x:Static local:ViewerSettings.ToolbarButtonMargin}"
+                    Padding="{x:Static local:ViewerSettings.ToolbarButtonPadding}">
+                <local:ToolbarIcon Glyph="&#xE78B;" />
+                <Button.ToolTip>
+                    <ToolTip FontSize="{x:Static local:ViewerSettings.UiFontSize}" Content="新しいウィンドウを開く (Ctrl+Shift+N)" />
+                </Button.ToolTip>
+            </Button>
+            <ToggleButton x:Name="SyncButton" Content="Sync" Click="SyncButton_Click"
+                          AutomationProperties.Name="左右のウィンドウを同期" AutomationProperties.AcceleratorKey="S"
+                          ToolTipService.ShowOnDisabled="True"
+                          MinWidth="0" MinHeight="0" Height="{x:Static local:ViewerSettings.ToolbarButtonHeight}"
+                          Margin="{x:Static local:ViewerSettings.ToolbarButtonMargin}"
+                          Padding="{x:Static local:ViewerSettings.ToolbarButtonPadding}">
+                <ToggleButton.ToolTip>
+                    <ToolTip FontSize="{x:Static local:ViewerSettings.UiFontSize}"
+                             Content="同じモニターに2つのウィンドウを並べて操作を同期します。もう一度押すと解除します (S)。" />
+                </ToggleButton.ToolTip>
+            </ToggleButton>
             <StackPanel Orientation="Horizontal">
                 <Button x:Name="FitPageButton" Command="{x:Static local:MainWindow.FitPageCommand}"
                         AutomationProperties.Name="全体表示" AutomationProperties.AcceleratorKey="F"
@@ -114,6 +139,30 @@
                     </ToggleButton.ToolTip>
                 </ToggleButton>
             </StackPanel>
+            <Button x:Name="RotateRightButton" Click="RotateRightButton_Click"
+                    AutomationProperties.Name="右へ90度回転" AutomationProperties.AcceleratorKey="R"
+                    MinWidth="0" MinHeight="0" Height="{x:Static local:ViewerSettings.ToolbarButtonHeight}"
+                    Margin="{x:Static local:ViewerSettings.ToolbarButtonMargin}"
+                    Padding="{x:Static local:ViewerSettings.ToolbarButtonPadding}">
+                <local:ToolbarIcon Glyph="&#xE7AD;" />
+                <Button.ToolTip>
+                    <ToolTip FontSize="{x:Static local:ViewerSettings.UiFontSize}" Content="表示中のページを右へ90度回転 (R)" />
+                </Button.ToolTip>
+            </Button>
+            <Button x:Name="RotateLeftButton" Click="RotateLeftButton_Click"
+                    AutomationProperties.Name="左へ90度回転" AutomationProperties.AcceleratorKey="L"
+                    MinWidth="0" MinHeight="0" Height="{x:Static local:ViewerSettings.ToolbarButtonHeight}"
+                    Margin="{x:Static local:ViewerSettings.ToolbarButtonMargin}"
+                    Padding="{x:Static local:ViewerSettings.ToolbarButtonPadding}">
+                <local:ToolbarIcon Glyph="&#xE7AD;" RenderTransformOrigin="0.5,0.5">
+                    <local:ToolbarIcon.RenderTransform>
+                        <ScaleTransform ScaleX="-1" />
+                    </local:ToolbarIcon.RenderTransform>
+                </local:ToolbarIcon>
+                <Button.ToolTip>
+                    <ToolTip FontSize="{x:Static local:ViewerSettings.UiFontSize}" Content="表示中のページを左へ90度回転 (L)" />
+                </Button.ToolTip>
+            </Button>
             <Button x:Name="PreviousPageButton" Command="NavigationCommands.PreviousPage"
                     AutomationProperties.Name="前のページ" ToolTipService.ShowOnDisabled="True"
                     FontSize="{x:Static local:ViewerSettings.UiFontSize}" MinWidth="0" MinHeight="0"
@@ -122,7 +171,7 @@
                     Padding="{x:Static local:ViewerSettings.ToolbarButtonPadding}">
                 <local:ToolbarIcon Glyph="&#xE76B;" />
                 <Button.ToolTip>
-                    <ToolTip FontSize="{x:Static local:ViewerSettings.UiFontSize}" Content="前のページ (Page Up)" />
+                    <ToolTip FontSize="{x:Static local:ViewerSettings.UiFontSize}" Content="前のページ (Page Up／1)" />
                 </Button.ToolTip>
             </Button>
             <Button x:Name="NextPageButton" Command="NavigationCommands.NextPage"
@@ -133,7 +182,33 @@
                     Padding="{x:Static local:ViewerSettings.ToolbarButtonPadding}">
                 <local:ToolbarIcon Glyph="&#xE76C;" />
                 <Button.ToolTip>
-                    <ToolTip FontSize="{x:Static local:ViewerSettings.UiFontSize}" Content="次のページ (Page Down)" />
+                    <ToolTip FontSize="{x:Static local:ViewerSettings.UiFontSize}" Content="次のページ (Page Down／2)" />
+                </Button.ToolTip>
+            </Button>
+            <Button x:Name="PreviousFileButton" Command="{x:Static local:MainWindow.PreviousFileCommand}"
+                    AutomationProperties.Name="前のファイル" AutomationProperties.AcceleratorKey="Q"
+                    ToolTipService.ShowOnDisabled="True"
+                    FontSize="{x:Static local:ViewerSettings.UiFontSize}" MinWidth="0" MinHeight="0"
+                    Height="{x:Static local:ViewerSettings.ToolbarButtonHeight}"
+                    Margin="{x:Static local:ViewerSettings.ToolbarButtonMargin}"
+                    Padding="{x:Static local:ViewerSettings.ToolbarButtonPadding}">
+                <local:ToolbarIcon Glyph="&#xE760;" />
+                <Button.ToolTip>
+                    <ToolTip FontSize="{x:Static local:ViewerSettings.UiFontSize}"
+                             Content="同じフォルダーの前のファイル (Q)／一覧を更新 (F5)" />
+                </Button.ToolTip>
+            </Button>
+            <Button x:Name="NextFileButton" Command="{x:Static local:MainWindow.NextFileCommand}"
+                    AutomationProperties.Name="次のファイル" AutomationProperties.AcceleratorKey="W"
+                    ToolTipService.ShowOnDisabled="True"
+                    FontSize="{x:Static local:ViewerSettings.UiFontSize}" MinWidth="0" MinHeight="0"
+                    Height="{x:Static local:ViewerSettings.ToolbarButtonHeight}"
+                    Margin="{x:Static local:ViewerSettings.ToolbarButtonMargin}"
+                    Padding="{x:Static local:ViewerSettings.ToolbarButtonPadding}">
+                <local:ToolbarIcon Glyph="&#xE761;" />
+                <Button.ToolTip>
+                    <ToolTip FontSize="{x:Static local:ViewerSettings.UiFontSize}"
+                             Content="同じフォルダーの次のファイル (W)／一覧を更新 (F5)" />
                 </Button.ToolTip>
             </Button>
         </WrapPanel>
@@ -162,6 +237,7 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock x:Name="DocumentStatusText" VerticalAlignment="Center" Foreground="#9A9A9A"
                        Text="{x:Static local:ViewerSettings.OpenDocumentHint}" TextTrimming="CharacterEllipsis"
@@ -173,10 +249,12 @@
             </TextBlock>
             <ProgressBar x:Name="DocumentProgressBar" Grid.Column="1" Width="104" Height="8" Margin="12,0,0,0"
                          VerticalAlignment="Center" Visibility="Collapsed" AutomationProperties.Name="ページ描画の進行状況" />
-            <TextBlock x:Name="PageNumberText" Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Center"
+            <TextBlock x:Name="FileNavigationStatusText" Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Center"
+                       Foreground="#9A9A9A" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock x:Name="PageNumberText" Grid.Column="3" Margin="12,0,0,0" VerticalAlignment="Center"
                        Text="—" ToolTip="ページ番号" AutomationProperties.Name="ページ番号"
                        AutomationProperties.LiveSetting="Polite" />
-            <TextBlock x:Name="ZoomStatusText" Grid.Column="3" Margin="12,0,0,0" VerticalAlignment="Center"
+            <TextBlock x:Name="ZoomStatusText" Grid.Column="4" Margin="12,0,0,0" VerticalAlignment="Center"
                        Text="—" ToolTip="表示倍率／全体表示 (F)／ウィンドウ連動ズーム (A)／ウィンドウのサイズ変更 (Ctrl＋ホイール)" />
         </Grid>
     </Grid>

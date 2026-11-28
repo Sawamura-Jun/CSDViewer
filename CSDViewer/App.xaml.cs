@@ -114,14 +114,14 @@ public partial class App : Application
         }
     }
 
-    private void OpenWindow(string? path = null)
+    internal void OpenWindow(string? path = null, MainWindow? near = null)
     {
         var window = new MainWindow();
         window.Closed += ViewerWindow_Closed;
         MainWindow ??= window;
 
         if (path is null)
-            window.PrepareEmptyStartup();
+            window.PrepareEmptyStartup(near);
 
         // 常駐側が前面化できる間に表示し、寸法取得中もキー入力を受け付ける。
         StartupDiagnostics.Write("window.show.begin", $"hasStartupDocument={path is not null} {StartupDiagnostics.ForegroundWindow()}");

@@ -8,25 +8,25 @@ public partial class MainWindow
     private bool isApplyingAutomaticWindowSize;
     private Size? lastWindowSize;
 
-    internal void PrepareEmptyStartup() =>
-        ApplyAutomaticPageWindowSize(new Size(ViewerSettings.WindowWidth, ViewerSettings.WindowHeight));
+    internal void PrepareEmptyStartup(MainWindow? near = null) =>
+        ApplyAutomaticPageWindowSize(new Size(ViewerSettings.WindowWidth, ViewerSettings.WindowHeight), near);
 
     private void ResizeWindowForPageOrientation(Size previousPageSize, Size newPageSize)
     {
-        if (hasUserResizedWindow || WindowState != WindowState.Normal
+        if (IsSyncArranged || hasUserResizedWindow || WindowState != WindowState.Normal
             || WindowSizing.IsLandscape(previousPageSize) == WindowSizing.IsLandscape(newPageSize))
             return;
 
         ApplyAutomaticPageWindowSize(newPageSize);
     }
 
-    private void ApplyAutomaticPageWindowSize(Size pageSize)
+    private void ApplyAutomaticPageWindowSize(Size pageSize, MainWindow? near = null)
     {
         isApplyingAutomaticWindowSize = true;
         try
         {
             Size chromeSize = MeasureWindowChrome();
-            var (_, workArea, monitorSize) = WindowScreen.GetResizeArea(this);
+            var (_, workArea, monitorSize) = WindowScreen.GetResizeArea(near ?? this);
             var minimumSize = new Size(MinWidth, MinHeight);
             WindowStartupLocation = WindowStartupLocation.Manual;
             // ツールバーの折り返しなどを反映し、自動調整中にサイズ通知を確定する。
@@ -75,9 +75,12 @@ public partial class MainWindow
         if (WindowState == WindowState.Minimized)
             return;
 
-        if (IsLoaded && !isApplyingAutomaticWindowSize && lastWindowSize is { } previous && previous != sizeInfo.NewSize)
+        if (IsLoaded && !isApplyingAutomaticWindowSize && !applyingSyncBounds
+            && lastWindowSize is { } previous && previous != sizeInfo.NewSize)
             hasUserResizedWindow = true;
 
+        if (!applyingSyncBounds && WindowState == WindowState.Normal)
+            CheckSyncPlacementSize(sizeInfo.NewSize);
         lastWindowSize = sizeInfo.NewSize;
     }
 
@@ -87,8 +90,11 @@ public partial class MainWindow
         if (!IsLoaded)
             return;
 
-        if (WindowState == WindowState.Maximized)
+        if (!applyingSyncBounds && WindowState == WindowState.Maximized)
+        {
             hasUserResizedWindow = true;
+            ClearSyncPlacement();
+        }
 
         UpdatePanCursor();
     }

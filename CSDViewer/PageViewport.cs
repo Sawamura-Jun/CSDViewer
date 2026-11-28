@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Media;
 
 namespace CSDViewer;
 
@@ -9,21 +10,52 @@ internal sealed class PageViewport
     internal bool IsFit { get; private set; } = true;
     internal double Scale { get; private set; } = 1;
     internal Point Offset { get; private set; }
+    internal int Rotation { get; private set; }
+    internal Size DisplayPageSize => GetDisplaySize(pageSize, Rotation);
     internal bool CanPan => !IsFit && CanTransform
-        && (pageSize.Width * Scale > viewportSize.Width || pageSize.Height * Scale > viewportSize.Height);
+        && (DisplayPageSize.Width * Scale > viewportSize.Width || DisplayPageSize.Height * Scale > viewportSize.Height);
 
     private bool CanTransform => pageSize.Width > 0 && pageSize.Height > 0
         && viewportSize.Width > 0 && viewportSize.Height > 0;
 
-    private double FitScale => CalculateFitScale(pageSize, viewportSize);
+    private double FitScale => CalculateFitScale(DisplayPageSize, viewportSize);
+
+    // 回転後のページを正の座標へ移す。
+    private Matrix PageRotation => Rotation switch
+    {
+        1 => new Matrix(0, 1, -1, 0, pageSize.Height, 0),
+        2 => new Matrix(-1, 0, 0, -1, pageSize.Width, pageSize.Height),
+        3 => new Matrix(0, -1, 1, 0, 0, pageSize.Width),
+        _ => Matrix.Identity
+    };
+
+    internal Matrix PageToView
+    {
+        get
+        {
+            Matrix matrix = PageRotation;
+            matrix.Scale(Scale, Scale);
+            matrix.Translate(Offset.X, Offset.Y);
+            return matrix;
+        }
+    }
+
+    internal static Size GetDisplaySize(Size size, int rotation) =>
+        rotation % 2 == 0 ? size : new Size(size.Height, size.Width);
 
     internal static double CalculateFitScale(Size pageSize, Size viewportSize) =>
         Math.Min(ViewerSettings.MaximumZoomScale,
             Math.Min(viewportSize.Width / pageSize.Width, viewportSize.Height / pageSize.Height));
 
-    internal void SetPageSize(Size size)
+    internal void SetPageSize(Size size, int rotation = 0)
     {
         pageSize = size;
+        SetRotation(rotation);
+    }
+
+    internal void SetRotation(int rotation)
+    {
+        Rotation = (rotation % 4 + 4) % 4;
         Fit();
     }
 
@@ -63,7 +95,12 @@ internal sealed class PageViewport
     internal double GetWheelZoomScale(int wheelDelta) => Math.Min(ViewerSettings.MaximumZoomScale,
         Scale * Math.Pow(ViewerSettings.WheelZoomFactor, wheelDelta / ViewerSettings.MouseWheelDeltaPerStep));
 
-    internal Point ViewToPage(Point point) => new((point.X - Offset.X) / Scale, (point.Y - Offset.Y) / Scale);
+    internal Point ViewToPage(Point point)
+    {
+        Matrix inverse = PageRotation;
+        inverse.Invert();
+        return inverse.Transform(new Point((point.X - Offset.X) / Scale, (point.Y - Offset.Y) / Scale));
+    }
 
     internal void ZoomToScale(Point anchor, double targetScale, Point? pageAnchor = null)
     {
@@ -80,11 +117,7 @@ internal sealed class PageViewport
             return;
 
         // マウス直下のページ座標が動かないように、倍率に合わせて画像の位置を補正する。
-        Point pagePoint = pageAnchor ?? ViewToPage(anchor);
-        Offset = new Point(anchor.X - pagePoint.X * targetScale, anchor.Y - pagePoint.Y * targetScale);
-        Scale = targetScale;
-        IsFit = false;
-        ClampOffset();
+        SetZoom(anchor, targetScale, pageAnchor ?? ViewToPage(anchor));
     }
 
     internal bool Pan(Vector delta)
@@ -105,15 +138,53 @@ internal sealed class PageViewport
             return;
 
         Scale = FitScale;
-        Offset = new Point((viewportSize.Width - pageSize.Width * Scale) / 2,
-            (viewportSize.Height - pageSize.Height * Scale) / 2);
+        Offset = new Point((viewportSize.Width - DisplayPageSize.Width * Scale) / 2,
+            (viewportSize.Height - DisplayPageSize.Height * Scale) / 2);
+    }
+
+    internal PageSyncState? GetSyncState()
+    {
+        if (!CanTransform)
+            return null;
+
+        // ページの寸法や向きが違っても対応する箇所を表示できるよう、元ページに対する割合で送る。
+        Point center = ViewToPage(ViewCenter);
+        return new PageSyncState(IsFit, Math.Max(1, Scale / FitScale),
+            new Point(Math.Clamp(center.X / pageSize.Width, 0, 1), Math.Clamp(center.Y / pageSize.Height, 0, 1)));
+    }
+
+    internal bool ApplySyncState(PageSyncState state)
+    {
+        if (!CanTransform)
+            return false;
+
+        if (state.IsFit)
+            Fit();
+        else
+            SetZoom(ViewCenter, Math.Min(ViewerSettings.MaximumZoomScale, FitScale * state.ZoomRatio),
+                new Point(state.Center.X * pageSize.Width, state.Center.Y * pageSize.Height));
+
+        return true;
+    }
+
+    private Point ViewCenter => new(viewportSize.Width / 2, viewportSize.Height / 2);
+
+    private void SetZoom(Point anchor, double targetScale, Point pageAnchor)
+    {
+        Point rotatedAnchor = PageRotation.Transform(pageAnchor);
+        Offset = new Point(anchor.X - rotatedAnchor.X * targetScale, anchor.Y - rotatedAnchor.Y * targetScale);
+        Scale = targetScale;
+        IsFit = false;
+        ClampOffset();
     }
 
     private void ClampOffset() =>
-        Offset = new Point(ClampAxis(Offset.X, pageSize.Width * Scale, viewportSize.Width),
-            ClampAxis(Offset.Y, pageSize.Height * Scale, viewportSize.Height));
+        Offset = new Point(ClampAxis(Offset.X, DisplayPageSize.Width * Scale, viewportSize.Width),
+            ClampAxis(Offset.Y, DisplayPageSize.Height * Scale, viewportSize.Height));
 
     private static double ClampAxis(double offset, double imageLength, double viewportLength) =>
         imageLength <= viewportLength ? (viewportLength - imageLength) / 2
             : Math.Clamp(offset, viewportLength - imageLength, 0);
 }
+
+internal readonly record struct PageSyncState(bool IsFit, double ZoomRatio, Point Center);

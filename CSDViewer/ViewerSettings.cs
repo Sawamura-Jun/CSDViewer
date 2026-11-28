@@ -53,6 +53,21 @@ public static class ViewerSettings
     internal const double FitSnapToleranceRatio = 1.01;
     internal const Key FitShortcutKey = Key.F;
     internal const Key FitWheelZoomShortcutKey = Key.A;
+    internal const Key SyncShortcutKey = Key.S;
+    internal const Key NewWindowShortcutKey = Key.N;
+    internal const Key RotateRightShortcutKey = Key.R;
+    internal const Key RotateLeftShortcutKey = Key.L;
+    internal const Key CloseShortcutKey = Key.C;
+    internal const Key PreviousPageShortcutKey = Key.D1;
+    internal const Key NextPageShortcutKey = Key.D2;
+    internal const Key PreviousFileShortcutKey = Key.Q;
+    internal const Key NextFileShortcutKey = Key.W;
+    internal const Key RefreshFileListShortcutKey = Key.F5;
+    internal const int DirectoryEnumerationBufferSize = 16 * 1024;
     // DPI変換による表示領域の丸めを許容する幅（DIP）。
     internal const double FitWindowPaddingTolerance = 1;
+    internal const double SyncMinimumWindowWidth = 480;
+    internal const double SyncWindowSizeTolerance = 1;
+    internal const int SyncViewIntervalMilliseconds = 16;
+    internal const double SyncZoomToleranceRatio = 1e-4;
 }

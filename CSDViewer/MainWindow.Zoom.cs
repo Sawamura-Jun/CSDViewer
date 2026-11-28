@@ -11,17 +11,20 @@ public partial class MainWindow
 
     private void FitWheelZoomButton_StateChanged(object sender, RoutedEventArgs e) => UpdateZoomStatus();
 
-    private void CanFitPage(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = !isBusy && fittedPage is not null;
+    private void CanFitPage(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = spreadController.CanInteract(this)
+        && (fittedPage is not null || SyncPartner?.fittedPage is not null);
 
-    private void FitPage(object sender, ExecutedRoutedEventArgs e)
+    private void FitPage(object sender, ExecutedRoutedEventArgs e) => spreadController.Fit(this);
+
+    internal void FitPageLocally(bool resizeWindow = true)
     {
-        if (isBusy || fittedPage is not { } page)
+        if (fittedPage is null)
             return;
 
         StopPanning();
         // 全体表示中は余白を詰め、拡大中はウィンドウの寸法を保って全体表示へ戻す。
-        if (viewport.IsFit && HasPageCanvasSize)
-            ResizeWindowToPage(page.ReferenceSize);
+        if (resizeWindow && viewport.IsFit && HasPageCanvasSize)
+            ResizeWindowToPage(viewport.DisplayPageSize);
         else
             viewport.Fit();
 

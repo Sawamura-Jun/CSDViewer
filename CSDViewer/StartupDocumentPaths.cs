@@ -4,11 +4,13 @@ namespace CSDViewer;
 
 internal static class StartupDocumentPaths
 {
-    internal static bool IsSupported(string path)
+    internal static bool IsSupported(string path) => IsSupported(path.AsSpan());
+
+    internal static bool IsSupported(ReadOnlySpan<char> path)
     {
-        string? extension = Path.GetExtension(path);
-        return string.Equals(extension, ".xdw", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(extension, ".xbd", StringComparison.OrdinalIgnoreCase);
+        ReadOnlySpan<char> extension = Path.GetExtension(path);
+        return extension.Equals(".xdw", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".xbd", StringComparison.OrdinalIgnoreCase);
     }
 
     internal static string[] Resolve(IEnumerable<string> arguments, string workingDirectory)

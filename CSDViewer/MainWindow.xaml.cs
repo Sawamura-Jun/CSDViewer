@@ -7,7 +7,6 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Input;
 using System.Windows.Interop;
-using System.Windows.Media;
 using System.Windows.Threading;
 using CSDViewer.DocuWorks;
 using Microsoft.Win32;
@@ -37,6 +36,7 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        spreadController = SpreadController.ForDispatcher(Dispatcher);
         detailTimer = new DispatcherTimer(DispatcherPriority.Background, Dispatcher)
         {
             Interval = TimeSpan.FromMilliseconds(ViewerSettings.DetailRenderDelayMilliseconds)
@@ -48,6 +48,8 @@ public partial class MainWindow : Window
         FitWheelZoomButton.Checked += FitWheelZoomButton_StateChanged;
         FitWheelZoomButton.Unchecked += FitWheelZoomButton_StateChanged;
         UpdateZoomStatus();
+        spreadController.Register(this);
+        UpdateSyncControls();
     }
 
     private void CanOpenDocument(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = !isBusy;
@@ -55,11 +57,14 @@ public partial class MainWindow : Window
     private void CanOpenInDocuWorks(object sender, CanExecuteRoutedEventArgs e) =>
         e.CanExecute = !isBusy && documentPath is not null;
 
-    private void CanGoToPreviousPage(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = CanGoToPage(currentPage - 1);
+    private void CanGoToPreviousPage(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = CanStepPage(-1);
 
-    private void CanGoToNextPage(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = CanGoToPage(currentPage + 1);
+    private void CanGoToNextPage(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = CanStepPage(1);
 
-    private bool CanGoToPage(int page) => !isBusy && page >= ViewerSettings.FirstPage && page <= pageCount;
+    private bool CanStepPage(int step) => spreadController.CanInteract(this) && (CanGoToPage(currentPage + step)
+        || (SyncPartner is { } partner && partner.CanGoToPage(partner.currentPage + step)));
+
+    private bool CanGoToPage(int page) => !IsSyncBusy && page >= ViewerSettings.FirstPage && page <= pageCount;
 
     private async void OpenDocument(object sender, ExecutedRoutedEventArgs e)
     {
@@ -150,11 +155,13 @@ public partial class MainWindow : Window
                 var document = await session.OpenAsync(fullPath, GetPageRenderTarget());
                 currentPage = ViewerSettings.FirstPage;
                 pageCount = document.PageCount;
+                pageRotations.Clear();
                 ShowPage(document.FirstPage);
                 EmptyDocumentText.Visibility = Visibility.Collapsed;
                 documentPath = fullPath;
                 Title = $"{Path.GetFileName(fullPath)} — {ViewerSettings.ApplicationTitle}";
                 UpdatePageNumber();
+                _ = UpdateFileNavigationAsync(fullPath);
             });
 
             openAfterLoad = openInDocuWorksAfterLoad;
@@ -168,6 +175,8 @@ public partial class MainWindow : Window
         LogInputState("document.open.end", $"opened={opened} shortcutQueued={openAfterLoad}");
         if (opened && openAfterLoad)
             await OpenInDocuWorksAsync("after-load");
+        else if (opened)
+            spreadController.ScheduleView(this);
     }
 
     private void Window_PreviewDragOver(object sender, DragEventArgs e)
@@ -195,6 +204,14 @@ public partial class MainWindow : Window
 
     private async void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == ViewerSettings.NewWindowShortcutKey)
+        {
+            e.Handled = true;
+            if (!e.IsRepeat)
+                CreateNewWindow();
+            return;
+        }
+
         if (Keyboard.Modifiers != ModifierKeys.None)
         {
             if (e.Key == Key.D)
@@ -241,11 +258,45 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (e.Key is not (Key.PageUp or Key.PageDown))
+        if (e.Key is ViewerSettings.SyncShortcutKey or ViewerSettings.CloseShortcutKey
+            or ViewerSettings.RotateRightShortcutKey or ViewerSettings.RotateLeftShortcutKey)
+        {
+            e.Handled = true;
+            if (e.IsRepeat)
+                return;
+
+            switch (e.Key)
+            {
+                case ViewerSettings.SyncShortcutKey: spreadController.Toggle(this); break;
+                case ViewerSettings.CloseShortcutKey: spreadController.Close(this); break;
+                case ViewerSettings.RotateRightShortcutKey: spreadController.Rotate(this, 1); break;
+                case ViewerSettings.RotateLeftShortcutKey: spreadController.Rotate(this, -1); break;
+            }
+            return;
+        }
+
+        if (e.Key is ViewerSettings.PreviousFileShortcutKey or ViewerSettings.NextFileShortcutKey)
+        {
+            e.Handled = true;
+            if (!e.IsRepeat)
+                await GoToFileAsync(e.Key == ViewerSettings.PreviousFileShortcutKey ? -1 : 1);
+            return;
+        }
+
+        if (e.Key == ViewerSettings.RefreshFileListShortcutKey)
+        {
+            e.Handled = true;
+            if (!e.IsRepeat && !isBusy && documentPath is { } path
+                && directoryDocumentCache.CurrentLoad is not { IsCompleted: false })
+                await UpdateFileNavigationAsync(path, refresh: true);
+            return;
+        }
+
+        if (e.Key is not (Key.PageUp or Key.PageDown or ViewerSettings.PreviousPageShortcutKey or ViewerSettings.NextPageShortcutKey))
             return;
 
         e.Handled = true;
-        await GoToPageAsync(e.Key == Key.PageUp ? currentPage - 1 : currentPage + 1);
+        await GoToPageAsync(e.Key is Key.PageUp or ViewerSettings.PreviousPageShortcutKey ? -1 : 1);
     }
 
     private bool IsDocuWorksShortcutRepeat(KeyEventArgs e)
@@ -294,37 +345,44 @@ public partial class MainWindow : Window
     {
         windowHandle = new WindowInteropHelper(this).Handle;
         base.OnSourceInitialized(e);
+        syncWindowSource = HwndSource.FromHwnd(windowHandle);
+        syncWindowSource?.AddHook(SyncWindowHook);
         LogInputState("window.source.initialized");
     }
 
-    private async void GoToPreviousPage(object sender, ExecutedRoutedEventArgs e) => await GoToPageAsync(currentPage - 1);
+    private async void GoToPreviousPage(object sender, ExecutedRoutedEventArgs e) => await GoToPageAsync(-1);
 
-    private async void GoToNextPage(object sender, ExecutedRoutedEventArgs e) => await GoToPageAsync(currentPage + 1);
+    private async void GoToNextPage(object sender, ExecutedRoutedEventArgs e) => await GoToPageAsync(1);
 
-    private async Task GoToPageAsync(int page)
+    private Task GoToPageAsync(int step) => spreadController.NavigateAsync(this, step, moveFile: false);
+
+    private async Task GoToPageLocallyAsync(int page)
     {
         if (!CanGoToPage(page))
             return;
 
         await RunDocumentOperationAsync($"{page}ページ目を描画しています…", "ページを表示できませんでした。", async () =>
         {
-            ShowPage(await session.RenderFittedPageAsync(page, GetPageRenderTarget()), resizeForOrientationChange: true);
+            int rotation = pageRotations.GetValueOrDefault(page);
+            var target = GetPageRenderTarget();
+            target = target with { ViewportSize = PageViewport.GetDisplaySize(target.ViewportSize, rotation) };
+            ShowPage(await session.RenderFittedPageAsync(page, target), rotation, resizeForOrientationChange: true);
             currentPage = page;
             UpdatePageNumber();
         });
     }
 
-    private void ShowPage(RenderedPage page, bool resizeForOrientationChange = false)
+    private void ShowPage(RenderedPage page, int rotation = 0, bool resizeForOrientationChange = false)
     {
-        Size? previousPageSize = fittedPage?.ReferenceSize;
+        Size previousPageSize = viewport.DisplayPageSize;
         fittedPage = page;
         displayedDpi = page.Dpi;
         DocumentPageImage.Source = page.Image;
         DocumentPageImage.Width = page.ReferenceSize.Width;
         DocumentPageImage.Height = page.ReferenceSize.Height;
-        viewport.SetPageSize(page.ReferenceSize);
-        if (resizeForOrientationChange && previousPageSize is { } previous)
-            ResizeWindowForPageOrientation(previous, page.ReferenceSize);
+        viewport.SetPageSize(page.ReferenceSize, rotation);
+        if (resizeForOrientationChange)
+            ResizeWindowForPageOrientation(previousPageSize, viewport.DisplayPageSize);
 
         ApplyPageTransform();
         UpdateZoomStatus();
@@ -336,25 +394,32 @@ public partial class MainWindow : Window
     {
         viewport.Resize(e.NewSize, preserveScale: isResizingToPage);
         if (!isResizingToPage)
+        {
             RefreshPageView();
+            if (!applyingSyncBounds)
+                spreadController.ScheduleView(this);
+        }
     }
 
     private void PageCanvas_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        if (DocumentPageImage.Source is null)
+        if (DocumentPageImage.Source is null || !spreadController.CanInteract(this))
             return;
 
         double previousScale = viewport.Scale;
         Point previousOffset = viewport.Offset;
         bool wasFit = viewport.IsFit;
         Point anchor = e.GetPosition(PageCanvas);
-        if (IsFitWheelZoomEnabled && fittedPage is { } page)
-            ZoomWithWindow(anchor, e.Delta, page.ReferenceSize);
+        if (IsFitWheelZoomEnabled)
+            ZoomWithWindow(anchor, e.Delta, viewport.DisplayPageSize);
         else
             viewport.Zoom(anchor, e.Delta);
 
         if (viewport.Scale != previousScale || viewport.Offset != previousOffset || viewport.IsFit != wasFit)
+        {
             RefreshPageView();
+            spreadController.ScheduleView(this);
+        }
 
         e.Handled = true;
     }
@@ -369,14 +434,22 @@ public partial class MainWindow : Window
 
     private void PageViewport_PreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.ChangedButton != MouseButton.Middle)
-            return;
-
-        e.Handled = true;
-        Close();
+        if (e.ChangedButton == MouseButton.Middle)
+        {
+            e.Handled = true;
+            spreadController.Close(this);
+        }
+        else if (e.ChangedButton == MouseButton.Left && e.ClickCount == 2)
+        {
+            // ページのドラッグ処理より先に受け取り、元の位置とサイズへの復元はWPFに任せる。
+            e.Handled = true;
+            StopPanning();
+            WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+        }
     }
 
-    private bool CanMoveWindowFromPage => !isBusy && fittedPage is not null && viewport.IsFit && WindowState == WindowState.Normal;
+    private bool CanMoveWindowFromPage => !isBusy && fittedPage is not null && viewport.IsFit
+        && WindowState == WindowState.Normal && !IsInActiveSyncLayout;
 
     private void PageCanvas_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
@@ -391,7 +464,7 @@ public partial class MainWindow : Window
         }
 
         // マウスをキャプチャして、表示領域の外でもドラッグ終了を受け取る。
-        if (isBusy || !viewport.CanPan || !PageCanvas.CaptureMouse())
+        if (!spreadController.CanInteract(this) || !viewport.CanPan || !PageCanvas.CaptureMouse())
             return;
 
         panPointer = e.GetPosition(PageCanvas);
@@ -439,7 +512,10 @@ public partial class MainWindow : Window
         // 端まで到達した後も差分の基準を更新し、逆方向へすぐ動けるようにする。
         panPointer = position;
         if (viewport.Pan(position - previous))
+        {
             ApplyPageTransform();
+            spreadController.ScheduleView(this);
+        }
     }
 
     private void StopPanning()
@@ -456,7 +532,7 @@ public partial class MainWindow : Window
 
     private void UpdatePanAvailability()
     {
-        if ((isBusy || !viewport.CanPan) && panPointer is not null)
+        if ((!spreadController.CanInteract(this) || !viewport.CanPan) && panPointer is not null)
             StopPanning();
         else
             UpdatePanCursor();
@@ -465,22 +541,20 @@ public partial class MainWindow : Window
     private void UpdatePanCursor()
     {
         DocumentPageImage.Cursor = CanMoveWindowFromPage ? Cursors.Hand : null;
-        PageCanvas.Cursor = isBusy || !viewport.CanPan ? Cursors.Arrow
+        PageCanvas.Cursor = !spreadController.CanInteract(this) || !viewport.CanPan ? Cursors.Arrow
             : panPointer is null ? Cursors.Hand : Cursors.SizeAll;
     }
 
-    private void ApplyPageTransform() =>
-        PageTransform.Matrix = new Matrix(viewport.Scale, 0, 0, viewport.Scale, viewport.Offset.X, viewport.Offset.Y);
+    private void ApplyPageTransform() => PageTransform.Matrix = viewport.PageToView;
 
     private async Task<bool> RunDocumentOperationAsync(string progress, string failure, Func<Task> operation)
     {
         isBusy = true;
-        UpdatePanAvailability();
         CancelDetailRender();
         UpdateStatus(progress);
         DocumentProgressBar.Visibility = Visibility.Visible;
         DocumentProgressBar.IsIndeterminate = true;
-        CommandManager.InvalidateRequerySuggested();
+        spreadController.RefreshControls(this);
 
         try
         {
@@ -501,10 +575,9 @@ public partial class MainWindow : Window
         finally
         {
             isBusy = false;
-            UpdatePanCursor();
             DocumentProgressBar.IsIndeterminate = false;
             DocumentProgressBar.Visibility = Visibility.Collapsed;
-            CommandManager.InvalidateRequerySuggested();
+            spreadController.RefreshControls(this);
 
             if (closeWhenReady)
                 Close();
@@ -557,6 +630,9 @@ public partial class MainWindow : Window
     {
         isClosed = true;
         LogInputState("window.closed");
+        spreadController.Unregister(this);
+        syncWindowSource?.RemoveHook(SyncWindowHook);
+        directoryDocumentCache.Dispose();
         StopPanning();
         CancelDetailRender();
         session.Dispose();

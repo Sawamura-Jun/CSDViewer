@@ -129,4 +129,67 @@ public class PageViewportTests
         Assert.True(viewport.IsFit);
         Assert.Equal(650.0 / 1200, viewport.Scale);
     }
+
+    [Fact]
+    public void SyncKeepsRelativeZoomAndOriginalPageCenterAcrossDifferentSizesAndRotations()
+    {
+        var source = new PageViewport();
+        source.Resize(new Size(600, 600));
+        source.SetPageSize(new Size(1200, 1200));
+        source.Zoom(new Point(300, 300), 480);
+        source.Pan(new Vector(-50, 50));
+        var target = new PageViewport();
+        target.Resize(new Size(650, 650));
+        target.SetPageSize(new Size(2400, 1200), rotation: 1);
+
+        var state = source.GetSyncState()!.Value;
+        Assert.True(target.ApplySyncState(state));
+        var applied = target.GetSyncState()!.Value;
+
+        Assert.Equal(state.ZoomRatio, applied.ZoomRatio, 10);
+        Assert.Equal(state.Center.X, applied.Center.X, 10);
+        Assert.Equal(state.Center.Y, applied.Center.Y, 10);
+        Assert.Equal(1, target.Rotation);
+
+        source.Fit();
+        Assert.True(target.ApplySyncState(source.GetSyncState()!.Value));
+        Assert.True(target.IsFit);
+        Assert.Equal(650.0 / 2400, target.Scale, 10);
+    }
+
+    [Fact]
+    public void SyncClampsZoomAndCenterToTheReceivingViewport()
+    {
+        var viewport = new PageViewport();
+        viewport.Resize(new Size(600, 600));
+        var state = new PageSyncState(false, 4, new Point(0, 1));
+        Assert.Null(viewport.GetSyncState());
+        Assert.False(viewport.ApplySyncState(state));
+
+        viewport.SetPageSize(new Size(24, 12));
+        Assert.True(viewport.ApplySyncState(state));
+
+        Assert.Equal(ViewerSettings.MaximumZoomScale, viewport.Scale);
+        Assert.Equal(new Point(0, 108), viewport.Offset);
+    }
+
+    [Fact]
+    public void RotationChangesFitBoundsAndKeepsThePagePointUnderTheZoomAnchor()
+    {
+        var viewport = new PageViewport();
+        viewport.Resize(new Size(600, 600));
+        viewport.SetPageSize(new Size(1200, 600), rotation: -1);
+
+        Assert.Equal(3, viewport.Rotation);
+        Assert.Equal(new Size(600, 1200), viewport.DisplayPageSize);
+        Assert.Equal(new Point(150, 600), viewport.PageToView.Transform(new Point()));
+
+        var anchor = new Point(300, 220);
+        Point pagePoint = viewport.ViewToPage(anchor);
+        viewport.Zoom(anchor, 480);
+
+        Point zoomedAnchor = viewport.PageToView.Transform(pagePoint);
+        Assert.Equal(anchor.X, zoomedAnchor.X, 10);
+        Assert.Equal(anchor.Y, zoomedAnchor.Y, 10);
+    }
 }
