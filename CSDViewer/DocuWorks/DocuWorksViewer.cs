@@ -27,6 +27,13 @@ internal static class DocuWorksViewer
         return startInfo;
     }
 
+    internal static void Start(ProcessStartInfo startInfo)
+    {
+        using var process = Process.Start(startInfo)
+            ?? throw new IOException("DocuWorks Viewerのプロセスを開始できませんでした。");
+        StartupDiagnostics.Write("viewer.process_started", $"viewerPid={process.Id}");
+    }
+
     private static string? FindExecutable()
     {
         try

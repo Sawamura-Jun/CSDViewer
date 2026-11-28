@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Media.Imaging;
@@ -73,8 +72,7 @@ internal sealed class DocuWorksSession : IDisposable
             document?.Dispose();
             document = null;
 
-            using var process = Process.Start(startInfo)
-                ?? throw new IOException("DocuWorks Viewerのプロセスを開始できませんでした。");
+            DocuWorksViewer.Start(startInfo);
         }).Task.ConfigureAwait(false);
     }
 

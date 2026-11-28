@@ -4,7 +4,7 @@ using Forms = System.Windows.Forms;
 
 namespace CSDViewer;
 
-/// <summary>常駐中の表示・終了操作を通知領域に用意する。</summary>
+/// <summary>常駐中の表示・起動設定・終了の操作を通知領域に用意する。</summary>
 internal sealed class TrayIcon : IDisposable
 {
     private readonly Forms.NotifyIcon _notifyIcon;
@@ -26,15 +26,31 @@ internal sealed class TrayIcon : IDisposable
         {
             Name = "TrayApplicationMenu",
             ShowImageMargin = false,
+            ShowCheckMargin = true,
             Font = _font,
             ForeColor = Drawing.ColorTranslator.FromHtml(ViewerSettings.TrayMenuForeground),
             Renderer = new Forms.ToolStripProfessionalRenderer(new DarkMenuColors()) { RoundedEdges = false }
         };
         var openItem = new Forms.ToolStripMenuItem("CSDViewerを開く") { Name = "TrayOpenViewerMenuItem" };
+        var controlLaunchItem = new Forms.ToolStripMenuItem("Ctrlを押して起動するとDocuWorks Viewerで開く")
+        {
+            Name = "TrayOpenInDocuWorksWithControlMenuItem"
+        };
         var exitItem = new Forms.ToolStripMenuItem("終了") { Name = "TrayExitApplicationMenuItem" };
+        _menu.Opening += (_, _) => controlLaunchItem.Checked = StartupSettings.OpenInDocuWorksWithControl;
         openItem.Click += (_, _) => openViewer();
+        controlLaunchItem.Click += (_, _) =>
+        {
+            bool enabled = !controlLaunchItem.Checked;
+            if (StartupSettings.TrySetOpenInDocuWorksWithControl(enabled))
+                controlLaunchItem.Checked = enabled;
+            else
+                Forms.MessageBox.Show("Ctrlキーによる起動切り替えの設定を保存できませんでした。",
+                    ViewerSettings.ApplicationName, Forms.MessageBoxButtons.OK, Forms.MessageBoxIcon.Error);
+        };
         exitItem.Click += (_, _) => exitApplication();
         _menu.Items.Add(openItem);
+        _menu.Items.Add(controlLaunchItem);
         _menu.Items.Add(exitItem);
         _notifyIcon = new Forms.NotifyIcon
         {

@@ -1,9 +1,15 @@
 using System.Windows;
+using System.Windows.Interop;
 
 namespace CSDViewer;
 
 public partial class App : Application
 {
+    private const int KeyDownMessage = 0x0100;
+    private const int SystemKeyDownMessage = 0x0104;
+    private const int DocuWorksShortcutVirtualKey = 0x44; // Windowsの仮想キーコードでDを表す。
+    private const long PreviousKeyDownFlag = 1L << 30;
+
     private readonly SingleInstanceBroker? instanceBroker;
     private readonly StartupRequestBuffer? startupRequests;
     private readonly string[] startupPaths = [];
@@ -27,24 +33,42 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+#if CSDVIEWER_STARTUP_DIAGNOSTICS
+        ComponentDispatcher.ThreadFilterMessage += LogShortcutMessage;
+#endif
+        StartupDiagnostics.Write("app.startup", $"documents={startupPaths.Length} {StartupDiagnostics.ForegroundWindow()}");
 
-        trayIcon = new TrayIcon(() => QueueOpenRequest([]), () => Dispatcher.InvokeAsync(ExitApplication));
+        trayIcon = new TrayIcon(() => QueueOpenRequest([], "tray"), () => Dispatcher.InvokeAsync(ExitApplication));
 
         // 初回の起動引数を先に処理し、WPFの初期化中に届いた要求はその後に表示する。
-        EnqueueOpenRequest(startupPaths);
-        startupRequests?.Attach(QueueOpenRequest);
+        EnqueueOpenRequest(startupPaths, "startup");
+        startupRequests?.Attach(paths => QueueOpenRequest(paths, "forwarded"));
     }
 
-    private void QueueOpenRequest(string[] paths)
+    private static void LogShortcutMessage(ref MSG message, ref bool handled)
+    {
+        // WPFに変換される前に、このアプリへ届いたDの押下だけを記録する。
+        if (GetDocuWorksShortcutRepeat(message) is bool repeat)
+            StartupDiagnostics.Write("key.d.native", $"window=0x{message.hwnd.ToInt64():X} system={message.message == SystemKeyDownMessage} repeat={repeat} handled={handled} {StartupDiagnostics.ForegroundWindow()}");
+    }
+
+    internal static bool? GetDocuWorksShortcutRepeat(MSG message) =>
+        message.message is KeyDownMessage or SystemKeyDownMessage && message.wParam == DocuWorksShortcutVirtualKey
+            ? (message.lParam.ToInt64() & PreviousKeyDownFlag) != 0
+            : null;
+
+    private void QueueOpenRequest(string[] paths, string source)
     {
         // パイプの受信スレッドから、ウィンドウを操作できるUIスレッドへ切り替える。
-        Dispatcher.InvokeAsync(() => EnqueueOpenRequest(paths));
+        StartupDiagnostics.Write("app.request.post", $"source={source} documents={paths.Length}");
+        Dispatcher.InvokeAsync(() => EnqueueOpenRequest(paths, source));
     }
 
-    private async void EnqueueOpenRequest(string[] paths)
+    private void EnqueueOpenRequest(string[] paths, string source)
     {
         if (exiting)
             return;
+        StartupDiagnostics.Write("app.request.dispatch", $"source={source} documents={paths.Length} pending={openRequests.Count} {StartupDiagnostics.ForegroundWindow()}");
 
         openRequests.Enqueue(paths);
         if (processingOpenRequests)
@@ -53,9 +77,9 @@ public partial class App : Application
         processingOpenRequests = true;
         try
         {
-            // 先頭ページの寸法取得中も、後続の起動要求は到着順に処理する。
+            // ウィンドウの表示中に別の要求が届いても、到着順に処理する。
             while (!exiting && openRequests.TryDequeue(out string[]? request))
-                await OpenWindowsAsync(request);
+                OpenWindows(request);
         }
         finally
         {
@@ -63,20 +87,21 @@ public partial class App : Application
         }
     }
 
-    private async Task OpenWindowsAsync(string[] paths)
+    private void OpenWindows(string[] paths)
     {
         if (paths.Length == 0)
         {
             var windows = Windows.OfType<MainWindow>().Where(window => window.IsVisible).ToArray();
             var existing = windows.FirstOrDefault(window => window.IsActive) ?? windows.LastOrDefault();
             if (existing is null)
-                await OpenWindowAsync();
+                OpenWindow();
             else
             {
                 if (existing.WindowState == WindowState.Minimized)
                     existing.WindowState = WindowState.Normal;
 
-                existing.Activate();
+                bool activated = existing.Activate();
+                existing.LogInputState("window.activate", $"existing=True result={activated}");
             }
             return;
         }
@@ -85,11 +110,11 @@ public partial class App : Application
         {
             if (exiting)
                 return;
-            await OpenWindowAsync(path);
+            OpenWindow(path);
         }
     }
 
-    private async Task OpenWindowAsync(string? path = null)
+    private void OpenWindow(string? path = null)
     {
         var window = new MainWindow();
         window.Closed += ViewerWindow_Closed;
@@ -97,17 +122,16 @@ public partial class App : Application
 
         if (path is null)
             window.PrepareEmptyStartup();
-        else
-            await window.PrepareStartupDocumentAsync(path);
 
-        if (exiting)
-            return;
-
+        // 常駐側が前面化できる間に表示し、寸法取得中もキー入力を受け付ける。
+        StartupDiagnostics.Write("window.show.begin", $"hasStartupDocument={path is not null} {StartupDiagnostics.ForegroundWindow()}");
         window.Show();
-        window.Activate();
+        window.LogInputState("window.show.end");
+        bool activated = window.Activate();
+        window.LogInputState("window.activate", $"existing=False result={activated}");
 
         if (path is not null)
-            _ = window.OpenDocumentAsync(path);
+            _ = window.OpenDocumentAsync(path, sizeForStartup: true);
     }
 
     private void ViewerWindow_Closed(object? sender, EventArgs e)
@@ -144,6 +168,9 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         exiting = true;
+#if CSDVIEWER_STARTUP_DIAGNOSTICS
+        ComponentDispatcher.ThreadFilterMessage -= LogShortcutMessage;
+#endif
         trayIcon?.Dispose();
         instanceBroker?.Dispose();
         base.OnExit(e);

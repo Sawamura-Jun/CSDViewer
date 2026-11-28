@@ -13,6 +13,11 @@
     <PlatformTarget>x64</PlatformTarget>
   </PropertyGroup>
 
+  <!-- 起動ログは診断が必要なときだけビルド時に有効化する。 -->
+  <PropertyGroup Condition="'$(EnableStartupDiagnostics)' == 'true'">
+    <DefineConstants>$(DefineConstants);CSDVIEWER_STARTUP_DIAGNOSTICS</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
     <!-- Windows Formsは通知領域にだけ使い、WPFと同名の型の自動usingは追加しない。 -->
     <Using Remove="System.Windows.Forms" />

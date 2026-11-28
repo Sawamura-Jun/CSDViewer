@@ -66,7 +66,14 @@ internal sealed class SingleInstanceBroker : IDisposable
         // 起動操作を受けた追加プロセスから、接続先だけに前面化の許可を渡す。
         // 受信直後のActivateに間に合わせるため送信前に行い、許可されなくても文書は開く。
         if (GetNamedPipeServerProcessId(client.SafePipeHandle, out uint processId))
-            _ = AllowSetForegroundWindow(processId);
+        {
+            bool granted = AllowSetForegroundWindow(processId);
+            StartupDiagnostics.Write("pipe.foreground_permission", $"residentPid={processId} granted={granted} lastError={(granted ? 0 : Marshal.GetLastPInvokeError())} {StartupDiagnostics.ForegroundWindow()}");
+        }
+        else
+        {
+            StartupDiagnostics.Write("pipe.server_pid.failed", $"lastError={Marshal.GetLastPInvokeError()}");
+        }
         byte[] header = new byte[sizeof(int)];
         BinaryPrimitives.WriteInt32LittleEndian(header, payload.Length);
         await client.WriteAsync(header, timeout.Token).ConfigureAwait(false);
@@ -76,6 +83,7 @@ internal sealed class SingleInstanceBroker : IDisposable
         if (acknowledgement[0] != 1)
             throw new IOException("文書を開く要求が受理されませんでした。");
         await client.WriteAsync(acknowledgement, timeout.Token).ConfigureAwait(false);
+        StartupDiagnostics.Write("pipe.acknowledged", $"residentPid={processId} documents={paths.Length}");
     }
 
     private async Task ListenAsync()
@@ -97,6 +105,7 @@ internal sealed class SingleInstanceBroker : IDisposable
                 if (paths is null || paths.Length > StartupSettings.RequestPathLimit || paths.Any(path =>
                     string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path) || !StartupDocumentPaths.IsSupported(path)))
                     continue;
+                LogReceivedRequest(paths.Length);
                 // 読み込み完了を待たず、UIのキューに入った時点で追加プロセスを終了できる。
                 _receive(paths);
                 await _server.WriteAsync(new byte[] { 1 }, timeout.Token).ConfigureAwait(false);
@@ -121,6 +130,13 @@ internal sealed class SingleInstanceBroker : IDisposable
         }
     }
 
+    [Conditional(StartupDiagnostics.BuildSymbol)]
+    private void LogReceivedRequest(int documentCount)
+    {
+        _ = GetNamedPipeClientProcessId(_server.SafePipeHandle, out uint senderProcessId);
+        StartupDiagnostics.Write("pipe.received", $"senderPid={senderProcessId} documents={documentCount}");
+    }
+
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
@@ -133,6 +149,10 @@ internal sealed class SingleInstanceBroker : IDisposable
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetNamedPipeServerProcessId(SafePipeHandle pipe, out uint serverProcessId);
+
+    [DllImport("kernel32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetNamedPipeClientProcessId(SafePipeHandle pipe, out uint clientProcessId);
 
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
