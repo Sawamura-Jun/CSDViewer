@@ -9,6 +9,8 @@ internal sealed class PageViewport
     internal bool IsFit { get; private set; } = true;
     internal double Scale { get; private set; } = 1;
     internal Point Offset { get; private set; }
+    internal bool CanPan => !IsFit && CanTransform
+        && (pageSize.Width * Scale > viewportSize.Width || pageSize.Height * Scale > viewportSize.Height);
 
     private bool CanTransform => pageSize.Width > 0 && pageSize.Height > 0
         && viewportSize.Width > 0 && viewportSize.Height > 0;
@@ -62,6 +64,17 @@ internal sealed class PageViewport
         Scale = targetScale;
         IsFit = false;
         ClampOffset();
+    }
+
+    internal bool Pan(Vector delta)
+    {
+        if (!CanPan)
+            return false;
+
+        Point previousOffset = Offset;
+        Offset += delta;
+        ClampOffset();
+        return Offset != previousOffset;
     }
 
     private void Fit()

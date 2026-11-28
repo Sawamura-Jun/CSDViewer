@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     private int pageCount;
     private bool isBusy;
     private bool closeWhenReady;
+    private Point? panPointer;
 
     public MainWindow()
     {
@@ -151,12 +152,14 @@ public partial class MainWindow : Window
         DocumentPageImage.Height = image.PixelHeight;
         viewport.SetPageSize(new Size(image.PixelWidth, image.PixelHeight));
         ApplyPageTransform();
+        UpdatePanCursor();
     }
 
     private void PageCanvas_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         viewport.Resize(e.NewSize);
         ApplyPageTransform();
+        UpdatePanAvailability();
         ScheduleDetailRender();
     }
 
@@ -167,9 +170,78 @@ public partial class MainWindow : Window
 
         viewport.Zoom(e.GetPosition(PageCanvas), e.Delta);
         ApplyPageTransform();
+        UpdatePanAvailability();
         ScheduleDetailRender();
         e.Handled = true;
     }
+
+    private void PageCanvas_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        // マウスをキャプチャして、表示領域の外でもドラッグ終了を受け取る。
+        if (isBusy || !viewport.CanPan || !PageCanvas.CaptureMouse())
+            return;
+
+        panPointer = e.GetPosition(PageCanvas);
+        UpdatePanCursor();
+        e.Handled = true;
+    }
+
+    private void PageCanvas_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (panPointer is not { } previous)
+            return;
+
+        if (e.LeftButton == MouseButtonState.Pressed)
+            PanTo(e.GetPosition(PageCanvas), previous);
+        else
+            StopPanning();
+
+        e.Handled = true;
+    }
+
+    private void PageCanvas_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (panPointer is not { } previous)
+            return;
+
+        PanTo(e.GetPosition(PageCanvas), previous);
+        StopPanning();
+        e.Handled = true;
+    }
+
+    private void PageCanvas_LostMouseCapture(object sender, MouseEventArgs e) => StopPanning();
+
+    private void PanTo(Point position, Point previous)
+    {
+        // 端まで到達した後も差分の基準を更新し、逆方向へすぐ動けるようにする。
+        panPointer = position;
+        if (viewport.Pan(position - previous))
+            ApplyPageTransform();
+    }
+
+    private void StopPanning()
+    {
+        if (panPointer is null)
+            return;
+
+        panPointer = null;
+        if (PageCanvas.IsMouseCaptured)
+            PageCanvas.ReleaseMouseCapture();
+
+        UpdatePanCursor();
+    }
+
+    private void UpdatePanAvailability()
+    {
+        if ((isBusy || !viewport.CanPan) && panPointer is not null)
+            StopPanning();
+        else
+            UpdatePanCursor();
+    }
+
+    private void UpdatePanCursor() =>
+        PageCanvas.Cursor = isBusy || !viewport.CanPan ? Cursors.Arrow
+            : panPointer is null ? Cursors.Hand : Cursors.SizeAll;
 
     private void ApplyPageTransform() =>
         PageTransform.Matrix = new Matrix(viewport.Scale, 0, 0, viewport.Scale, viewport.Offset.X, viewport.Offset.Y);
@@ -177,6 +249,7 @@ public partial class MainWindow : Window
     private async Task RunDocumentOperationAsync(string progress, string failure, Func<Task> operation)
     {
         isBusy = true;
+        UpdatePanAvailability();
         CancelDetailRender();
         UpdateStatus(progress);
         DocumentProgressBar.Visibility = Visibility.Visible;
@@ -199,6 +272,7 @@ public partial class MainWindow : Window
         finally
         {
             isBusy = false;
+            UpdatePanCursor();
             DocumentProgressBar.IsIndeterminate = false;
             DocumentProgressBar.Visibility = Visibility.Collapsed;
             CommandManager.InvalidateRequerySuggested();
@@ -236,6 +310,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        StopPanning();
         CancelDetailRender();
         session.Dispose();
         base.OnClosed(e);

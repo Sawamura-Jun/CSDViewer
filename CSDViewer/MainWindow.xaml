@@ -53,7 +53,9 @@
                            Foreground="#C4C4C4" Text="DocuWorksファイル（.xdw／.xbd）をドロップして開けます。" />
                 <Canvas x:Name="PageCanvas" Margin="{x:Static local:ViewerSettings.PageMargin}"
                         Background="Transparent" ClipToBounds="True"
-                        SizeChanged="PageCanvas_SizeChanged" PreviewMouseWheel="PageCanvas_PreviewMouseWheel">
+                        SizeChanged="PageCanvas_SizeChanged" PreviewMouseWheel="PageCanvas_PreviewMouseWheel"
+                        MouseLeftButtonDown="PageCanvas_MouseLeftButtonDown" MouseMove="PageCanvas_MouseMove"
+                        MouseLeftButtonUp="PageCanvas_MouseLeftButtonUp" LostMouseCapture="PageCanvas_LostMouseCapture">
                     <Image x:Name="DocumentPageImage" Stretch="Fill" AutomationProperties.Name="文書ページ">
                         <Image.RenderTransform>
                             <MatrixTransform x:Name="PageTransform" />
