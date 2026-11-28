@@ -30,6 +30,8 @@
     </Window.Resources>
     <Window.CommandBindings>
         <CommandBinding Command="ApplicationCommands.Open" CanExecute="CanOpenDocument" Executed="OpenDocument" />
+        <CommandBinding Command="{x:Static local:MainWindow.OpenInDocuWorksCommand}"
+                        CanExecute="CanOpenInDocuWorks" Executed="OpenInDocuWorks" />
         <CommandBinding Command="NavigationCommands.PreviousPage" CanExecute="CanGoToPreviousPage" Executed="GoToPreviousPage" />
         <CommandBinding Command="NavigationCommands.NextPage" CanExecute="CanGoToNextPage" Executed="GoToNextPage" />
     </Window.CommandBindings>
@@ -46,6 +48,17 @@
                 Background="#383838" SnapsToDevicePixels="True" IsHitTestVisible="False" />
 
         <WrapPanel x:Name="MainToolbar" Margin="{x:Static local:ViewerSettings.MainToolbarMargin}">
+            <Button x:Name="OpenInDocuWorksButton" Command="{x:Static local:MainWindow.OpenInDocuWorksCommand}"
+                    Content="DW" AutomationProperties.Name="DocuWorks Viewerで開く" AutomationProperties.AcceleratorKey="D"
+                    ToolTipService.ShowOnDisabled="True"
+                    FontSize="{x:Static local:ViewerSettings.UiFontSize}" MinWidth="0" MinHeight="0"
+                    Height="{x:Static local:ViewerSettings.ToolbarButtonHeight}"
+                    Margin="{x:Static local:ViewerSettings.ToolbarButtonMargin}"
+                    Padding="{x:Static local:ViewerSettings.ToolbarButtonPadding}">
+                <Button.ToolTip>
+                    <ToolTip FontSize="{x:Static local:ViewerSettings.UiFontSize}" Content="DocuWorks Viewerで開く (D)" />
+                </Button.ToolTip>
+            </Button>
             <Button x:Name="OpenDocumentButton" Command="ApplicationCommands.Open"
                     AutomationProperties.Name="ファイルを開く"
                     FontSize="{x:Static local:ViewerSettings.UiFontSize}" MinWidth="0" MinHeight="0"

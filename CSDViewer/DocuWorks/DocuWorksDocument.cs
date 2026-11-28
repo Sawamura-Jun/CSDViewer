@@ -1,5 +1,6 @@
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Windows;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32.SafeHandles;
@@ -11,6 +12,7 @@ namespace CSDViewer.DocuWorks;
 internal sealed class DocuWorksDocument : IDisposable
 {
     private const string ApiLibrary = "xdwapi.dll";
+    private const int ViewerPathInformation = 12; // SDKの XDW_GI_DWVIEWERPATH
     private const int OpenReadOnly = 0;
     private const int NoAuthenticationDialog = 1;
     private const int ColorImage = 1;
@@ -25,6 +27,17 @@ internal sealed class DocuWorksDocument : IDisposable
     }
 
     internal int PageCount { get; }
+
+    internal static string? GetViewerPath()
+    {
+        // 出力先を指定しない呼び出しで、Unicodeのパスに必要なバイト数を取得する。
+        int size = GetInformation(ViewerPathInformation, null, 0, IntPtr.Zero);
+        if (size <= 0)
+            return null;
+
+        var path = new StringBuilder(size / sizeof(char));
+        return GetInformation(ViewerPathInformation, path, size, IntPtr.Zero) > 0 ? path.ToString() : null;
+    }
 
     internal static DocuWorksDocument Open(string path)
     {
@@ -174,6 +187,9 @@ internal sealed class DocuWorksDocument : IDisposable
         public int Dpi;
         public int Color;
     }
+
+    [DllImport(ApiLibrary, EntryPoint = "XDW_GetInformationW", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    private static extern int GetInformation(int index, StringBuilder? output, int size, IntPtr reserved);
 
     [DllImport(ApiLibrary, EntryPoint = "XDW_OpenDocumentHandleExW", ExactSpelling = true, CharSet = CharSet.Unicode)]
     private static extern int OpenDocumentHandle(string path, out IntPtr handle, ref OpenMode mode);

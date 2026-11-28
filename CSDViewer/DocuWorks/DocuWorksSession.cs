@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -8,6 +10,7 @@ internal sealed class DocuWorksSession : IDisposable
 {
     private readonly Task<Dispatcher> worker;
     private DocuWorksDocument? document;
+    private string? documentPath;
 
     internal DocuWorksSession()
     {
@@ -37,6 +40,7 @@ internal sealed class DocuWorksSession : IDisposable
             // 新しい文書の表示が成功してから、現在の文書を切り替える。
             document?.Dispose();
             document = nextDocument;
+            documentPath = path;
             return (nextDocument.PageCount, firstPage);
         }
         catch
@@ -52,7 +56,26 @@ internal sealed class DocuWorksSession : IDisposable
     internal Task<BitmapSource> RenderDetailAsync(int page, int dpi, CancellationToken cancellationToken) =>
         RunAsync(() => ActiveDocument.RenderPage(page, dpi, cancellationToken), DispatcherPriority.Background, cancellationToken);
 
-    private DocuWorksDocument ActiveDocument => document ?? throw new InvalidOperationException("文書が開かれていません。");
+    internal async Task OpenInViewerAsync()
+    {
+        var dispatcher = await worker.ConfigureAwait(false);
+        await dispatcher.InvokeAsync(() =>
+        {
+            var startInfo = DocuWorksViewer.CreateStartInfo(ActiveDocumentPath);
+
+            // 元ファイルのハンドルを閉じ、標準ビューアーが複製の確認なしで開けるようにする。
+            document?.Dispose();
+            document = null;
+
+            using var process = Process.Start(startInfo)
+                ?? throw new IOException("DocuWorks Viewerのプロセスを開始できませんでした。");
+        }).Task.ConfigureAwait(false);
+    }
+
+    private string ActiveDocumentPath => documentPath ?? throw new InvalidOperationException("文書が開かれていません。");
+
+    // 標準ビューアーを起動できなかった場合は、次の描画時に元ファイルを開き直す。
+    private DocuWorksDocument ActiveDocument => document ??= DocuWorksDocument.Open(ActiveDocumentPath);
 
     private static RenderedPage RenderFittedPage(DocuWorksDocument document, int page, PageRenderTarget target)
     {

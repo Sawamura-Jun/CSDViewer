@@ -13,6 +13,8 @@ namespace CSDViewer;
 
 public partial class MainWindow : Window
 {
+    public static RoutedCommand OpenInDocuWorksCommand { get; } = new();
+
     private readonly DocuWorksSession session = new();
     private readonly PageViewport viewport = new();
     private string? documentPath;
@@ -34,6 +36,9 @@ public partial class MainWindow : Window
 
     private void CanOpenDocument(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = !isBusy;
 
+    private void CanOpenInDocuWorks(object sender, CanExecuteRoutedEventArgs e) =>
+        e.CanExecute = !isBusy && documentPath is not null;
+
     private void CanGoToPreviousPage(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = CanGoToPage(currentPage - 1);
 
     private void CanGoToNextPage(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = CanGoToPage(currentPage + 1);
@@ -50,6 +55,18 @@ public partial class MainWindow : Window
             return;
 
         await OpenDocumentAsync(dialog.FileName);
+    }
+
+    private async void OpenInDocuWorks(object sender, ExecutedRoutedEventArgs e)
+    {
+        if (isBusy || documentPath is null)
+            return;
+
+        await RunDocumentOperationAsync("DocuWorks Viewerを起動しています…", "DocuWorks Viewerで開けませんでした。", async () =>
+        {
+            await session.OpenInViewerAsync();
+            closeWhenReady = true;
+        });
     }
 
     internal async Task OpenDocumentAsync(string path)
@@ -119,7 +136,18 @@ public partial class MainWindow : Window
 
     private async void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (Keyboard.Modifiers != ModifierKeys.None || e.Key is not (Key.PageUp or Key.PageDown))
+        if (Keyboard.Modifiers != ModifierKeys.None)
+            return;
+
+        if (e.Key == Key.D)
+        {
+            e.Handled = true;
+            if (!e.IsRepeat && OpenInDocuWorksCommand.CanExecute(null, this))
+                OpenInDocuWorksCommand.Execute(null, this);
+            return;
+        }
+
+        if (e.Key is not (Key.PageUp or Key.PageDown))
             return;
 
         e.Handled = true;
@@ -275,7 +303,8 @@ public partial class MainWindow : Window
         {
             UpdateStatus($"{failure} 対応するDocuWorks x64 APIが見つかりません。");
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or FileFormatException or OutOfMemoryException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or FileFormatException
+            or OutOfMemoryException or Win32Exception or System.Security.SecurityException)
         {
             UpdateStatus($"{failure} {error.Message}");
         }
