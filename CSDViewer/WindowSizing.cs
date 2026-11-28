@@ -6,7 +6,8 @@ internal static class WindowSizing
 {
     internal static bool IsLandscape(Size pageSize) => pageSize.Width >= pageSize.Height;
 
-    internal static Rect StartupBounds(Size pageSize, Size chromeSize, Size minimumSize, Size monitorSize, Rect workArea)
+    internal static Rect StartupBounds(Size pageSize, Size chromeSize, Size minimumSize, Size monitorSize, Rect workArea,
+        int startupIndex = 0)
     {
         double maxWidth = Math.Max(minimumSize.Width, workArea.Width);
         double maxHeight = Math.Max(minimumSize.Height, workArea.Height);
@@ -25,8 +26,24 @@ internal static class WindowSizing
         }
 
         var size = new Size(Math.Clamp(width, minimumSize.Width, maxWidth), Math.Clamp(height, minimumSize.Height, maxHeight));
+        return StartupPlacement(size, workArea, startupIndex);
+    }
+
+    internal static Rect StartupPlacement(Size size, Rect workArea, int startupIndex)
+    {
         var center = new Point(workArea.Left + workArea.Width / 2, workArea.Top + workArea.Height / 2);
-        return CenteredBounds(center, size, workArea);
+        Rect bounds = CenteredBounds(center, size, workArea);
+        if (startupIndex == 0)
+            return bounds;
+
+        double rightSpace = Math.Max(0, workArea.Right - bounds.Right);
+        double bottomSpace = Math.Max(0, workArea.Bottom - bounds.Bottom);
+        double step = ViewerSettings.StartupWindowCascadeStep;
+        // 片方が画面端に達してももう一方をずらし、両方が端に達したら次は中央に戻す。
+        int slotCount = 1 + (int)Math.Ceiling(Math.Max(rightSpace, bottomSpace) / step);
+        double offset = (startupIndex % slotCount) * step;
+        bounds.Offset(Math.Min(offset, rightSpace), Math.Min(offset, bottomSpace));
+        return bounds;
     }
 
     internal static Size GetWheelSize(Size currentSize, Size viewportSize, Size minimumSize, Size maximumSize, int delta)

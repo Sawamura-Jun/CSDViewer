@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Interop;
 
 namespace CSDViewer;
 
@@ -11,6 +12,17 @@ public partial class MainWindow
     internal void PrepareEmptyStartup(MainWindow? near = null) =>
         ApplyAutomaticPageWindowSize(new Size(ViewerSettings.WindowWidth, ViewerSettings.WindowHeight), near);
 
+    internal void CascadeStartupPosition(int startupIndex)
+    {
+        // 表示前にネイティブウィンドウを作り、起動先モニターの作業領域を取得する。
+        new WindowInteropHelper(this).EnsureHandle();
+        var (_, workArea, _) = WindowScreen.GetResizeArea(this);
+        Rect bounds = WindowSizing.StartupPlacement(new Size(Width, Height), workArea, startupIndex);
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Left = bounds.Left;
+        Top = bounds.Top;
+    }
+
     private void ResizeWindowForPageOrientation(Size previousPageSize, Size newPageSize)
     {
         if (IsSyncArranged || hasUserResizedWindow || WindowState != WindowState.Normal
@@ -20,7 +32,7 @@ public partial class MainWindow
         ApplyAutomaticPageWindowSize(newPageSize);
     }
 
-    private void ApplyAutomaticPageWindowSize(Size pageSize, MainWindow? near = null)
+    private void ApplyAutomaticPageWindowSize(Size pageSize, MainWindow? near = null, int startupIndex = 0)
     {
         isApplyingAutomaticWindowSize = true;
         try
@@ -32,7 +44,7 @@ public partial class MainWindow
             // ツールバーの折り返しなどを反映し、自動調整中にサイズ通知を確定する。
             for (int pass = 0; pass < 2; pass++)
             {
-                Rect bounds = WindowSizing.StartupBounds(pageSize, chromeSize, minimumSize, monitorSize, workArea);
+                Rect bounds = WindowSizing.StartupBounds(pageSize, chromeSize, minimumSize, monitorSize, workArea, startupIndex);
                 ApplyWindowBounds(bounds);
                 UpdateLayout();
                 if (pass == 0)

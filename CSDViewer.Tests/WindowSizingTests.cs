@@ -43,6 +43,22 @@ public class WindowSizingTests
     }
 
     [Theory]
+    [InlineData(1, 24, 24)]
+    [InlineData(2, 48, 40)]
+    [InlineData(5, 100, 40)]
+    [InlineData(6, 0, 0)]
+    public void StartupCascadeAppliesToThePageSizedWindowAndWrapsWithinTheWorkArea(int index, double x, double y)
+    {
+        var workArea = new Rect(-2000, -900, 800, 480);
+
+        Rect bounds = WindowSizing.StartupBounds(new Size(1200, 800), new Size(), MinimumSize,
+            new Size(900, 600), workArea, index);
+
+        Assert.Equal(new Rect(-1900 + x, -860 + y, 600, 400), bounds);
+        Assert.True(workArea.Contains(bounds));
+    }
+
+    [Theory]
     [InlineData(120, 1168, 772)]
     [InlineData(-120, 941, 636)]
     public void WheelResizesTheViewportAroundTheWindowCenter(int delta, double width, double height)

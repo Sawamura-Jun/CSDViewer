@@ -15,6 +15,8 @@ public static class ViewerSettings
     // タスクバーを含むモニター全体に対する、起動時のウィンドウ寸法の割合。
     internal const double StartupLandscapeWindowWidthRatio = 2.0 / 3.0;
     internal const double StartupPortraitWindowHeightRatio = 0.93;
+    // 追加起動したウィンドウを右下へずらす間隔（DIP）。
+    internal const double StartupWindowCascadeStep = 24;
     internal const double CtrlWheelWindowScaleFactor = 1.12;
 
     public const double UiFontSize = 12;
@@ -46,6 +48,13 @@ public static class ViewerSettings
     internal const int DetailDpiStep = 60;
     // DocuWorks SDKの XDW_IMAGE_OPTION.nDpi が受け付ける上限。
     internal const int MaximumSdkRenderDpi = 600;
+    internal const int DiffDpi = 400;
+    internal const string DiffFileSuffix = "_dif.xdw";
+    internal const string DiffNoChangeText = "差分はありません";
+    internal const string DiffNoChangeFontFamily = "Meiryo";
+    internal const double DiffNoChangeFontSizeRatio = 1.0 / 15;
+    internal static Color DiffAddedColor { get; } = Colors.Red;
+    internal static Color DiffDeletedColor { get; } = Colors.Blue;
     internal const double DetailOversamplingFactor = 1.2;
     internal const double WheelZoomFactor = 1.25;
     internal const double MouseWheelDeltaPerStep = 120;
@@ -58,6 +67,8 @@ public static class ViewerSettings
     internal const Key RotateRightShortcutKey = Key.R;
     internal const Key RotateLeftShortcutKey = Key.L;
     internal const Key CloseShortcutKey = Key.C;
+    internal const Key DiffShortcutKey = Key.D;
+    internal const Key OpenInDocuWorksShortcutKey = Key.E;
     internal const Key PreviousPageShortcutKey = Key.D1;
     internal const Key NextPageShortcutKey = Key.D2;
     internal const Key PreviousFileShortcutKey = Key.Q;

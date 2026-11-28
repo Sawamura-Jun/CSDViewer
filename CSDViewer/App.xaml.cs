@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Interop;
 
 namespace CSDViewer;
@@ -7,7 +8,6 @@ public partial class App : Application
 {
     private const int KeyDownMessage = 0x0100;
     private const int SystemKeyDownMessage = 0x0104;
-    private const int DocuWorksShortcutVirtualKey = 0x44; // Windowsの仮想キーコードでDを表す。
     private const long PreviousKeyDownFlag = 1L << 30;
 
     private readonly SingleInstanceBroker? instanceBroker;
@@ -17,6 +17,7 @@ public partial class App : Application
     private TrayIcon? trayIcon;
     private bool processingOpenRequests;
     private bool exiting;
+    private int nextStartupWindowIndex;
     internal bool LastClosedFitWheelZoomEnabled { get; private set; }
 
     public App()
@@ -47,13 +48,13 @@ public partial class App : Application
 
     private static void LogShortcutMessage(ref MSG message, ref bool handled)
     {
-        // WPFに変換される前に、このアプリへ届いたDの押下だけを記録する。
-        if (GetDocuWorksShortcutRepeat(message) is bool repeat)
-            StartupDiagnostics.Write("key.d.native", $"window=0x{message.hwnd.ToInt64():X} system={message.message == SystemKeyDownMessage} repeat={repeat} handled={handled} {StartupDiagnostics.ForegroundWindow()}");
+        // WPFに変換される前に、DocuWorks Viewerを開くキーの押下を記録する。
+        if (GetShortcutRepeat(message, ViewerSettings.OpenInDocuWorksShortcutKey) is bool repeat)
+            StartupDiagnostics.Write("key.e.native", $"window=0x{message.hwnd.ToInt64():X} system={message.message == SystemKeyDownMessage} repeat={repeat} handled={handled} {StartupDiagnostics.ForegroundWindow()}");
     }
 
-    internal static bool? GetDocuWorksShortcutRepeat(MSG message) =>
-        message.message is KeyDownMessage or SystemKeyDownMessage && message.wParam == DocuWorksShortcutVirtualKey
+    internal static bool? GetShortcutRepeat(MSG message, Key key) =>
+        message.message is KeyDownMessage or SystemKeyDownMessage && message.wParam == KeyInterop.VirtualKeyFromKey(key)
             ? (message.lParam.ToInt64() & PreviousKeyDownFlag) != 0
             : null;
 
@@ -120,8 +121,15 @@ public partial class App : Application
         window.Closed += ViewerWindow_Closed;
         MainWindow ??= window;
 
+        // 起動要求が分かれて届いても順番にずらし、すべて閉じた後は中央から再開する。
+        if (!Windows.OfType<MainWindow>().Any(other => other != window && other.IsVisible))
+            nextStartupWindowIndex = 0;
+
+        int startupIndex = near is null ? nextStartupWindowIndex++ : 0;
         if (path is null)
             window.PrepareEmptyStartup(near);
+        else if (startupIndex > 0)
+            window.CascadeStartupPosition(startupIndex);
 
         // 常駐側が前面化できる間に表示し、寸法取得中もキー入力を受け付ける。
         StartupDiagnostics.Write("window.show.begin", $"hasStartupDocument={path is not null} {StartupDiagnostics.ForegroundWindow()}");
@@ -131,7 +139,7 @@ public partial class App : Application
         window.LogInputState("window.activate", $"existing=False result={activated}");
 
         if (path is not null)
-            _ = window.OpenDocumentAsync(path, sizeForStartup: true);
+            _ = window.OpenDocumentAsync(path, startupIndex);
     }
 
     private void ViewerWindow_Closed(object? sender, EventArgs e)

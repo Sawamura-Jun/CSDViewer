@@ -14,8 +14,11 @@ internal sealed class DocuWorksDocument : IDisposable
     private const string ApiLibrary = "xdwapi.dll";
     private const int ViewerPathInformation = 12; // SDKの XDW_GI_DWVIEWERPATH
     private const int OpenReadOnly = 0;
+    private const int OpenUpdate = 1;
     private const int NoAuthenticationDialog = 1;
     private const int ColorImage = 1;
+    private const int FitImageSize = 1; // SDKの XDW_CREATE_FIT
+    private const int LosslessImageCompression = 1; // SDKの XDW_COMPRESS_LOSSLESS
     private const double HundredthsOfMillimeterPerInch = 2540;
 
     private readonly DocumentHandle handle;
@@ -39,13 +42,17 @@ internal sealed class DocuWorksDocument : IDisposable
         return GetInformation(ViewerPathInformation, path, size, IntPtr.Zero) > 0 ? path.ToString() : null;
     }
 
-    internal static DocuWorksDocument Open(string path)
+    internal static DocuWorksDocument Open(string path) => Open(path, OpenReadOnly);
+
+    internal static DocuWorksDocument OpenForUpdate(string path) => Open(path, OpenUpdate);
+
+    private static DocuWorksDocument Open(string path, int openOption)
     {
         // Unicode版APIと拡張構造体を使い、認証が必要な場合はエラーとして扱う。
         var mode = new OpenMode
         {
             Size = Marshal.SizeOf<OpenMode>(),
-            Option = OpenReadOnly,
+            Option = openOption,
             Authentication = NoAuthenticationDialog
         };
 
@@ -66,6 +73,28 @@ internal sealed class DocuWorksDocument : IDisposable
             throw;
         }
     }
+
+    internal static void CreateFromImage(string imagePath, string documentPath)
+    {
+        var options = CreateImageOptions();
+        CheckResult(CreateFromImageFile(imagePath, documentPath, ref options));
+    }
+
+    internal void InsertImagePage(int page, string imagePath)
+    {
+        var options = CreateImageOptions();
+        CheckResult(InsertImageFile(handle, page, imagePath, ref options, IntPtr.Zero));
+    }
+
+    internal void Save() => CheckResult(SaveDocument(handle, IntPtr.Zero));
+
+    // EX2のFITは、A3より大きな画像も実寸のページとして取り込める。
+    private static ImageCreationOptions CreateImageOptions() => new()
+    {
+        Size = Marshal.SizeOf<ImageCreationOptions>(),
+        FitImage = FitImageSize,
+        Compression = LosslessImageCompression
+    };
 
     internal Size GetPageReferenceSize(int page)
     {
@@ -188,6 +217,22 @@ internal sealed class DocuWorksDocument : IDisposable
         public int Color;
     }
 
+    // XDW_CREATE_OPTION_EX2。未指定の倍率や位置などはSDKの既定値を使う。
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ImageCreationOptions
+    {
+        public int Size;
+        public int FitImage;
+        public int Compression;
+        public int Zoom;
+        public int Width;
+        public int Height;
+        public int HorizontalPosition;
+        public int VerticalPosition;
+        public int DetailedZoom;
+        public int MaximumPaperSize;
+    }
+
     [DllImport(ApiLibrary, EntryPoint = "XDW_GetInformationW", ExactSpelling = true, CharSet = CharSet.Unicode)]
     private static extern int GetInformation(int index, StringBuilder? output, int size, IntPtr reserved);
 
@@ -202,6 +247,16 @@ internal sealed class DocuWorksDocument : IDisposable
 
     [DllImport(ApiLibrary, EntryPoint = "XDW_ConvertPageToImageHandle", ExactSpelling = true)]
     private static extern int ConvertPageToImageHandle(DocumentHandle handle, int page, out IntPtr image, ref ImageOptions options);
+
+    [DllImport(ApiLibrary, EntryPoint = "XDW_CreateXdwFromImageFileW", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    private static extern int CreateFromImageFile(string imagePath, string documentPath, ref ImageCreationOptions options);
+
+    [DllImport(ApiLibrary, EntryPoint = "XDW_CreateXdwFromImageFileAndInsertDocumentW", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    private static extern int InsertImageFile(DocumentHandle handle, int page, string imagePath,
+        ref ImageCreationOptions options, IntPtr reserved);
+
+    [DllImport(ApiLibrary, EntryPoint = "XDW_SaveDocument", ExactSpelling = true)]
+    private static extern int SaveDocument(DocumentHandle handle, IntPtr reserved);
 
     [DllImport(ApiLibrary, EntryPoint = "XDW_CloseDocumentHandle", ExactSpelling = true)]
     private static extern int CloseDocumentHandle(IntPtr handle, IntPtr reserved);

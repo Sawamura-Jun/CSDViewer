@@ -37,6 +37,8 @@
         <CommandBinding Command="ApplicationCommands.Open" CanExecute="CanOpenDocument" Executed="OpenDocument" />
         <CommandBinding Command="{x:Static local:MainWindow.OpenInDocuWorksCommand}"
                         CanExecute="CanOpenInDocuWorks" Executed="OpenInDocuWorks" />
+        <CommandBinding Command="{x:Static local:MainWindow.CreateDiffCommand}"
+                        CanExecute="CanCreateDiff" Executed="CreateDiff" />
         <CommandBinding Command="{x:Static local:MainWindow.FitPageCommand}" CanExecute="CanFitPage" Executed="FitPage" />
         <CommandBinding Command="NavigationCommands.PreviousPage" CanExecute="CanGoToPreviousPage" Executed="GoToPreviousPage" />
         <CommandBinding Command="NavigationCommands.NextPage" CanExecute="CanGoToNextPage" Executed="GoToNextPage" />
@@ -59,14 +61,25 @@
 
         <WrapPanel x:Name="MainToolbar" Margin="{x:Static local:ViewerSettings.MainToolbarMargin}">
             <Button x:Name="OpenInDocuWorksButton" Command="{x:Static local:MainWindow.OpenInDocuWorksCommand}"
-                    Content="DW" AutomationProperties.Name="DocuWorks Viewerで開く" AutomationProperties.AcceleratorKey="D"
+                    Content="DW" AutomationProperties.Name="DocuWorks Viewerで開く" AutomationProperties.AcceleratorKey="E"
                     ToolTipService.ShowOnDisabled="True"
                     FontSize="{x:Static local:ViewerSettings.UiFontSize}" MinWidth="0" MinHeight="0"
                     Height="{x:Static local:ViewerSettings.ToolbarButtonHeight}"
                     Margin="{x:Static local:ViewerSettings.ToolbarButtonMargin}"
                     Padding="{x:Static local:ViewerSettings.ToolbarButtonPadding}">
                 <Button.ToolTip>
-                    <ToolTip FontSize="{x:Static local:ViewerSettings.UiFontSize}" Content="DocuWorks Viewerで開く (D)" />
+                    <ToolTip FontSize="{x:Static local:ViewerSettings.UiFontSize}" Content="DocuWorks Viewerで開く (E)" />
+                </Button.ToolTip>
+            </Button>
+            <Button x:Name="CreateDiffButton" Command="{x:Static local:MainWindow.CreateDiffCommand}"
+                    Content="差分" AutomationProperties.Name="差分ファイルを作成" AutomationProperties.AcceleratorKey="D"
+                    ToolTipService.ShowOnDisabled="True"
+                    MinWidth="0" MinHeight="0" Height="{x:Static local:ViewerSettings.ToolbarButtonHeight}"
+                    Margin="{x:Static local:ViewerSettings.ToolbarButtonMargin}"
+                    Padding="{x:Static local:ViewerSettings.ToolbarButtonPadding}">
+                <Button.ToolTip>
+                    <ToolTip FontSize="{x:Static local:ViewerSettings.UiFontSize}"
+                             Content="近くの別ウィンドウの文書を旧版として差分ファイルを作成 (D)" />
                 </Button.ToolTip>
             </Button>
             <Button x:Name="OpenDocumentButton" Command="ApplicationCommands.Open"
@@ -248,7 +261,7 @@
                 </TextBlock.ToolTip>
             </TextBlock>
             <ProgressBar x:Name="DocumentProgressBar" Grid.Column="1" Width="104" Height="8" Margin="12,0,0,0"
-                         VerticalAlignment="Center" Visibility="Collapsed" AutomationProperties.Name="ページ描画の進行状況" />
+                         VerticalAlignment="Center" Visibility="Collapsed" AutomationProperties.Name="文書処理の進行状況" />
             <TextBlock x:Name="FileNavigationStatusText" Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Center"
                        Foreground="#9A9A9A" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
             <TextBlock x:Name="PageNumberText" Grid.Column="3" Margin="12,0,0,0" VerticalAlignment="Center"

@@ -61,24 +61,34 @@ internal sealed class DocuWorksSession : IDisposable
     internal Task<BitmapSource> RenderDetailAsync(int page, int dpi, CancellationToken cancellationToken) =>
         RunAsync(() => ActiveDocument.RenderPage(page, dpi, cancellationToken), DispatcherPriority.Background, cancellationToken);
 
-    internal async Task OpenInViewerAsync()
+    internal Task WriteDiffAsync(string oldPath, string stagingPath, IProgress<(int Completed, int Total)> progress,
+        CancellationToken token) => RunAsync(() =>
     {
-        var dispatcher = await worker.ConfigureAwait(false);
-        await dispatcher.InvokeAsync(() =>
-        {
-            var startInfo = DocuWorksViewer.CreateStartInfo(ActiveDocumentPath);
+        using var oldDocument = string.Equals(oldPath, ActiveDocumentPath, StringComparison.OrdinalIgnoreCase)
+            ? null : DocuWorksDocument.Open(oldPath);
+        var newDocument = ActiveDocument;
+        DocuWorksDiff.Write(oldDocument ?? newDocument, newDocument, stagingPath, progress, token);
+    }, cancellationToken: token);
 
-            // 元ファイルのハンドルを閉じ、標準ビューアーが複製の確認なしで開けるようにする。
-            document?.Dispose();
-            document = null;
+    internal Task OpenInViewerAsync() => RunAsync(() =>
+    {
+        var startInfo = DocuWorksViewer.CreateStartInfo(ActiveDocumentPath);
+        // 元ファイルのハンドルを閉じ、標準ビューアーが複製の確認なしで開けるようにする。
+        ReleaseDocumentHandle();
+        DocuWorksViewer.Start(startInfo);
+    });
 
-            DocuWorksViewer.Start(startInfo);
-        }).Task.ConfigureAwait(false);
+    internal Task ReleaseDocumentHandleAsync() => RunAsync(ReleaseDocumentHandle);
+
+    private void ReleaseDocumentHandle()
+    {
+        document?.Dispose();
+        document = null;
     }
 
     private string ActiveDocumentPath => documentPath ?? throw new InvalidOperationException("文書が開かれていません。");
 
-    // 標準ビューアーを起動できなかった場合は、次の描画時に元ファイルを開き直す。
+    // ハンドルを一時的に解放した場合は、次の描画時に文書を開き直す。
     private DocuWorksDocument ActiveDocument => document ??= DocuWorksDocument.Open(ActiveDocumentPath);
 
     private static RenderedPage RenderFittedPage(DocuWorksDocument document, int page, PageRenderTarget target)
@@ -94,6 +104,12 @@ internal sealed class DocuWorksSession : IDisposable
         var dispatcher = await worker.ConfigureAwait(false);
         // 未実行の詳細描画は取り消せるようにし、通常のページ描画を優先する。
         return await dispatcher.InvokeAsync(operation, priority, cancellationToken).Task.ConfigureAwait(false);
+    }
+
+    private async Task RunAsync(Action operation, CancellationToken cancellationToken = default)
+    {
+        var dispatcher = await worker.ConfigureAwait(false);
+        await dispatcher.InvokeAsync(operation, DispatcherPriority.Normal, cancellationToken).Task.ConfigureAwait(false);
     }
 
     public void Dispose()

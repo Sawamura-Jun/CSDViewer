@@ -15,6 +15,7 @@ internal sealed class SpreadController
     private MainWindow? pendingSource;
     private bool enabled;
     private bool isNavigating;
+    internal bool IsCreatingDiff { get; set; }
 
     private SpreadController(Dispatcher dispatcher)
     {
@@ -46,6 +47,21 @@ internal sealed class SpreadController
     private MainWindow? GetPairedWindow(MainWindow window) => window == left ? right : window == right ? left : null;
 
     internal MainWindow? GetPartner(MainWindow window) => enabled ? GetPairedWindow(window) : null;
+
+    internal MainWindow? NearestDocumentWindow(MainWindow source, string outputPath)
+    {
+        Point center = WindowScreen.GetPixelCenter(source);
+        return windows.Where(window => window != source && window.IsVisible && window.WindowState != WindowState.Minimized
+                && window.DiffDocumentPath is { } path && !string.Equals(path, outputPath, StringComparison.OrdinalIgnoreCase))
+            .Select(window => (Window: window, Center: WindowScreen.GetPixelCenter(window)))
+            .OrderBy(candidate => (candidate.Center - center).LengthSquared)
+            .ThenBy(candidate => Math.Abs(candidate.Center.X - center.X))
+            .Select(candidate => candidate.Window)
+            .FirstOrDefault();
+    }
+
+    internal MainWindow[] FindDocumentWindows(string path) => windows.Where(window =>
+        string.Equals(window.DiffDocumentPath, path, StringComparison.OrdinalIgnoreCase)).ToArray();
 
     internal bool CanInteract(MainWindow window) => !window.IsSyncBusy
         && (GetPartner(window) is not { } partner || (!isNavigating && !partner.IsSyncBusy));

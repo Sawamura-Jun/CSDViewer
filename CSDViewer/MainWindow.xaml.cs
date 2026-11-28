@@ -96,7 +96,7 @@ public partial class MainWindow : Window
         });
     }
 
-    private async Task PrepareStartupDocumentAsync(string path)
+    private async Task PrepareStartupDocumentAsync(string path, int startupIndex)
     {
         LogInputState("document.size.begin");
         Size pageSize;
@@ -116,11 +116,11 @@ public partial class MainWindow : Window
         }
 
         if (!isClosed && !closeWhenReady && !hasUserResizedWindow && WindowState == WindowState.Normal)
-            ApplyAutomaticPageWindowSize(pageSize);
+            ApplyAutomaticPageWindowSize(pageSize, startupIndex: startupIndex);
         LogInputState("document.size.end");
     }
 
-    internal async Task OpenDocumentAsync(string path, bool sizeForStartup = false)
+    internal async Task OpenDocumentAsync(string path, int? startupIndex = null)
     {
         if (isBusy)
             return;
@@ -134,7 +134,7 @@ public partial class MainWindow : Window
         bool opened;
         bool openAfterLoad;
         isLoadingDocument = true;
-        LogInputState("document.open.begin", $"sizeForStartup={sizeForStartup}");
+        LogInputState("document.open.begin", $"sizeForStartup={startupIndex.HasValue}");
         try
         {
             opened = await RunDocumentOperationAsync("文書を読み込んでいます…", "ファイルを開けませんでした。", async () =>
@@ -149,8 +149,8 @@ public partial class MainWindow : Window
                     throw new IOException("ファイルのパスが無効です。", error);
                 }
 
-                if (sizeForStartup)
-                    await PrepareStartupDocumentAsync(fullPath);
+                if (startupIndex is int index)
+                    await PrepareStartupDocumentAsync(fullPath, index);
 
                 var document = await session.OpenAsync(fullPath, GetPageRenderTarget());
                 currentPage = ViewerSettings.FirstPage;
@@ -214,25 +214,33 @@ public partial class MainWindow : Window
 
         if (Keyboard.Modifiers != ModifierKeys.None)
         {
-            if (e.Key == Key.D)
-                LogInputState("key.d.ignored", "reason=modifiers");
+            if (e.Key == ViewerSettings.OpenInDocuWorksShortcutKey)
+                LogInputState("key.e.ignored", "reason=modifiers");
             return;
         }
 
-        if (e.Key == Key.D)
+        if (e.Key == ViewerSettings.DiffShortcutKey)
         {
             e.Handled = true;
-            if (IsDocuWorksShortcutRepeat(e))
+            if (!IsShortcutRepeat(e))
+                await CreateDiffAsync();
+            return;
+        }
+
+        if (e.Key == ViewerSettings.OpenInDocuWorksShortcutKey)
+        {
+            e.Handled = true;
+            if (IsShortcutRepeat(e))
             {
-                LogInputState("key.d.ignored", "reason=repeat");
+                LogInputState("key.e.ignored", "reason=repeat");
                 return;
             }
 
-            // 読み込み中に押されたDは1回だけ受け付け、開いた文書を読み込み完了後に渡す。
+            // 読み込み中に押されたEは1回だけ受け付け、開いた文書を読み込み完了後に渡す。
             if (isLoadingDocument)
             {
                 openInDocuWorksAfterLoad = true;
-                LogInputState("key.d.queued");
+                LogInputState("key.e.queued");
                 UpdateStatus("読み込み後にDocuWorks Viewerで開きます…");
             }
             else
@@ -299,14 +307,14 @@ public partial class MainWindow : Window
         await GoToPageAsync(e.Key is Key.PageUp or ViewerSettings.PreviousPageShortcutKey ? -1 : 1);
     }
 
-    private bool IsDocuWorksShortcutRepeat(KeyEventArgs e)
+    private bool IsShortcutRepeat(KeyEventArgs e)
     {
         // WPFが現在処理しているWindowsメッセージから判定し、前の画面で失われたキーアップの影響を避ける。
         MSG message = ComponentDispatcher.CurrentKeyboardMessage;
-        if (message.hwnd == windowHandle && App.GetDocuWorksShortcutRepeat(message) is bool repeat)
+        if (message.hwnd == windowHandle && App.GetShortcutRepeat(message, e.Key) is bool repeat)
         {
-            if (repeat != e.IsRepeat)
-                LogInputState("key.d.repeat.corrected", $"nativeRepeat={repeat} wpfRepeat={e.IsRepeat}");
+            if (repeat != e.IsRepeat && e.Key == ViewerSettings.OpenInDocuWorksShortcutKey)
+                LogInputState("key.e.repeat.corrected", $"nativeRepeat={repeat} wpfRepeat={e.IsRepeat}");
             return repeat;
         }
 
@@ -316,7 +324,7 @@ public partial class MainWindow : Window
     [Conditional(StartupDiagnostics.BuildSymbol)]
     private void AttachStartupDiagnostics()
     {
-        // 通常のショートカット処理より先に、WPFが受け取ったDの状態を記録する。
+        // 通常のショートカット処理より先に、WPFが受け取ったEの状態を記録する。
         AddHandler(Keyboard.PreviewKeyDownEvent, new KeyEventHandler(LogShortcutKey), handledEventsToo: true);
         Activated += (_, _) => LogInputState("window.activated");
         Deactivated += (_, _) => LogInputState("window.deactivated");
@@ -332,8 +340,8 @@ public partial class MainWindow : Window
             Key.DeadCharProcessed => e.DeadCharProcessedKey,
             _ => e.Key
         };
-        if (originalKey == Key.D)
-            LogInputState("key.d.preview", $"key={e.Key} modifiers={Keyboard.Modifiers} repeat={e.IsRepeat} handled={e.Handled}");
+        if (originalKey == ViewerSettings.OpenInDocuWorksShortcutKey)
+            LogInputState("key.e.preview", $"key={e.Key} modifiers={Keyboard.Modifiers} repeat={e.IsRepeat} handled={e.Handled}");
     }
 
     [Conditional(StartupDiagnostics.BuildSymbol)]
@@ -547,20 +555,20 @@ public partial class MainWindow : Window
 
     private void ApplyPageTransform() => PageTransform.Matrix = viewport.PageToView;
 
-    private async Task<bool> RunDocumentOperationAsync(string progress, string failure, Func<Task> operation)
+    private async Task<bool> RunDocumentOperationAsync(string progress, string failure, Func<Task> operation,
+        CancellationToken cancellationToken = default)
     {
-        isBusy = true;
-        CancelDetailRender();
-        UpdateStatus(progress);
-        DocumentProgressBar.Visibility = Visibility.Visible;
-        DocumentProgressBar.IsIndeterminate = true;
-        spreadController.RefreshControls(this);
+        BeginDocumentOperation(progress);
 
         try
         {
             await operation();
             UpdateStatus(documentPath ?? ViewerSettings.OpenDocumentHint);
             return true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            UpdateStatus("処理を中止しました。");
         }
         catch (Exception error) when (IsDocuWorksApiUnavailable(error))
         {
@@ -574,18 +582,33 @@ public partial class MainWindow : Window
         }
         finally
         {
-            isBusy = false;
-            DocumentProgressBar.IsIndeterminate = false;
-            DocumentProgressBar.Visibility = Visibility.Collapsed;
-            spreadController.RefreshControls(this);
-
-            if (closeWhenReady)
-                Close();
-            else
-                ScheduleDetailRender();
+            EndDocumentOperation();
         }
 
         return false;
+    }
+
+    private void BeginDocumentOperation(string message)
+    {
+        isBusy = true;
+        CancelDetailRender();
+        UpdateStatus(message);
+        DocumentProgressBar.Visibility = Visibility.Visible;
+        DocumentProgressBar.IsIndeterminate = true;
+        spreadController.RefreshControls(this);
+    }
+
+    private void EndDocumentOperation()
+    {
+        isBusy = false;
+        DocumentProgressBar.IsIndeterminate = false;
+        DocumentProgressBar.Visibility = Visibility.Collapsed;
+        spreadController.RefreshControls(this);
+
+        if (closeWhenReady)
+            Close();
+        else
+            ScheduleDetailRender();
     }
 
     private static bool IsDocuWorksApiUnavailable(Exception error) =>
@@ -622,6 +645,7 @@ public partial class MainWindow : Window
         if (isBusy)
         {
             closeWhenReady = true;
+            diffCancellation?.Cancel();
             e.Cancel = true;
         }
     }
