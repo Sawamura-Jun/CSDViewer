@@ -139,7 +139,7 @@
         </WrapPanel>
 
         <Border Grid.Row="1" Background="#141414" BorderBrush="#383838" BorderThickness="0,1"
-                ClipToBounds="True">
+                ClipToBounds="True" PreviewMouseDown="PageViewport_PreviewMouseDown">
             <Grid>
                 <TextBlock x:Name="EmptyDocumentText" HorizontalAlignment="Center" VerticalAlignment="Center"
                            Foreground="#C4C4C4" Text="DocuWorksファイル（.xdw／.xbd）をドロップして開けます。" />

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
@@ -15,6 +16,9 @@ namespace CSDViewer;
 
 public partial class MainWindow : Window
 {
+    private const uint NonClientLeftButtonDownMessage = 0x00A1;
+    private const int CaptionHitTest = 2;
+
     public static RoutedCommand OpenInDocuWorksCommand { get; } = new();
     public static RoutedCommand FitPageCommand { get; } = new();
 
@@ -363,8 +367,29 @@ public partial class MainWindow : Window
         ScheduleDetailRender(isInteracting: true);
     }
 
+    private void PageViewport_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Middle)
+            return;
+
+        e.Handled = true;
+        Close();
+    }
+
+    private bool CanMoveWindowFromPage => !isBusy && fittedPage is not null && viewport.IsFit && WindowState == WindowState.Normal;
+
     private void PageCanvas_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
+        if (viewport.IsFit)
+        {
+            if (CanMoveWindowFromPage && e.OriginalSource == DocumentPageImage && e.ButtonState == MouseButtonState.Pressed)
+            {
+                e.Handled = true;
+                BeginWindowCaptionDrag(DocumentPageImage.PointToScreen(e.GetPosition(DocumentPageImage)));
+            }
+            return;
+        }
+
         // マウスをキャプチャして、表示領域の外でもドラッグ終了を受け取る。
         if (isBusy || !viewport.CanPan || !PageCanvas.CaptureMouse())
             return;
@@ -373,6 +398,16 @@ public partial class MainWindow : Window
         UpdatePanCursor();
         e.Handled = true;
     }
+
+    private void BeginWindowCaptionDrag(Point screenPosition)
+    {
+        // 画面座標のXとYを16ビットずつ渡し、タイトルバーと同じ移動をWindowsに任せる。
+        int packedPosition = ((int)screenPosition.X & 0xFFFF) | ((int)screenPosition.Y << 16);
+        SendMessage(windowHandle, NonClientLeftButtonDownMessage, CaptionHitTest, packedPosition);
+    }
+
+    [DllImport("user32.dll", EntryPoint = "SendMessageW", ExactSpelling = true)]
+    private static extern nint SendMessage(nint handle, uint message, nint wParam, nint lParam);
 
     private void PageCanvas_MouseMove(object sender, MouseEventArgs e)
     {
@@ -427,9 +462,12 @@ public partial class MainWindow : Window
             UpdatePanCursor();
     }
 
-    private void UpdatePanCursor() =>
+    private void UpdatePanCursor()
+    {
+        DocumentPageImage.Cursor = CanMoveWindowFromPage ? Cursors.Hand : null;
         PageCanvas.Cursor = isBusy || !viewport.CanPan ? Cursors.Arrow
             : panPointer is null ? Cursors.Hand : Cursors.SizeAll;
+    }
 
     private void ApplyPageTransform() =>
         PageTransform.Matrix = new Matrix(viewport.Scale, 0, 0, viewport.Scale, viewport.Offset.X, viewport.Offset.Y);

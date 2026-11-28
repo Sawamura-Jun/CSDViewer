@@ -84,7 +84,12 @@ public partial class MainWindow
     protected override void OnStateChanged(EventArgs e)
     {
         base.OnStateChanged(e);
-        if (IsLoaded && WindowState == WindowState.Maximized)
+        if (!IsLoaded)
+            return;
+
+        if (WindowState == WindowState.Maximized)
             hasUserResizedWindow = true;
+
+        UpdatePanCursor();
     }
 }
