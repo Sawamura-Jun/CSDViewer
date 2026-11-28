@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using CSDViewer.DocuWorks;
 
 namespace CSDViewer;
 
@@ -11,14 +12,26 @@ public partial class MainWindow
 {
     private readonly DispatcherTimer detailTimer;
     private CancellationTokenSource? detailRequest;
-    private BitmapSource? previewPage;
-    private int displayedDpi = ViewerSettings.PreviewRenderDpi;
+    private RenderedPage? fittedPage;
+    private int displayedDpi;
 
-    private void ScheduleDetailRender()
+    private PageRenderTarget GetPageRenderTarget()
+    {
+        DpiScale screenDpi = VisualTreeHelper.GetDpi(PageCanvas);
+        return new PageRenderTarget(PageCanvas.RenderSize, Math.Max(screenDpi.DpiScaleX, screenDpi.DpiScaleY));
+    }
+
+    private void ScheduleDetailRender(bool isInteracting = false)
     {
         CancelDetailRender();
-        if (!isBusy && previewPage is not null)
-            detailTimer.Start();
+        if (isBusy || fittedPage is null)
+            return;
+
+        // ホイール操作とウィンドウのリサイズ中は、応答性を優先する。
+        if (isInteracting)
+            RenderOptions.SetBitmapScalingMode(DocumentPageImage, BitmapScalingMode.LowQuality);
+
+        detailTimer.Start();
     }
 
     private void CancelDetailRender()
@@ -36,27 +49,21 @@ public partial class MainWindow
     private async void DetailTimer_Tick(object? sender, EventArgs e)
     {
         detailTimer.Stop();
-        if (isBusy || previewPage is not { } preview)
+        if (isBusy || fittedPage is not { } fit)
             return;
 
-        DpiScale screenDpi = VisualTreeHelper.GetDpi(PageCanvas);
-        double screenScale = Math.Max(screenDpi.DpiScaleX, screenDpi.DpiScaleY);
-        int dpi = viewport.IsFit ? ViewerSettings.PreviewRenderDpi
-            : PageDetailResolution.SelectDpi(preview.PixelWidth, preview.PixelHeight, viewport.Scale * screenScale);
+        int dpi = GetPageRenderTarget().SelectDpi(viewport.Scale);
 
-        if (dpi == ViewerSettings.PreviewRenderDpi)
+        // 縮小後も現在の表示に合うDPIを選ぶ。全体表示の画像は同じDPIのときに再利用する。
+        BitmapSource? cachedImage = dpi == fit.Dpi ? fit.Image
+            : dpi == displayedDpi ? DocumentPageImage.Source as BitmapSource : null;
+        if (cachedImage is not null)
         {
-            if (displayedDpi != dpi)
-            {
-                DocumentPageImage.Source = preview;
-                displayedDpi = dpi;
-            }
-
+            ShowSettledPageImage(cachedImage, dpi);
             return;
         }
 
-        if (dpi <= displayedDpi)
-            return;
+        UpdateSettledBitmapScaling();
 
         using var request = new CancellationTokenSource();
         detailRequest = request;
@@ -66,15 +73,13 @@ public partial class MainWindow
             if (request.IsCancellationRequested)
                 return;
 
-            // プレビューと同じ表示寸法で画像だけを差し替え、倍率と位置を維持する。
-            DocumentPageImage.Source = image;
-            displayedDpi = dpi;
+            ShowSettledPageImage(image, dpi);
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
             // ホイール入力やページ移動で不要になった詳細描画を破棄する。
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or FileFormatException or NotSupportedException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or FileFormatException or NotSupportedException or OutOfMemoryException)
         {
             Trace.TraceWarning("DocuWorksの詳細描画に失敗しました。{0}", error.Message);
         }
@@ -83,5 +88,32 @@ public partial class MainWindow
             if (detailRequest == request)
                 detailRequest = null;
         }
+    }
+
+    private void ShowSettledPageImage(BitmapSource image, int dpi)
+    {
+        // 表示寸法を基準座標のまま保ち、画像だけを差し替える。
+        DocumentPageImage.Source = image;
+        displayedDpi = dpi;
+
+        // ウィンドウをリサイズした後の全体表示も保持し、ズームを戻すときに使う。
+        if (viewport.IsFit && fittedPage is { } fit && fit.Dpi != dpi)
+            fittedPage = fit with { Image = image, Dpi = dpi };
+
+        UpdateSettledBitmapScaling();
+    }
+
+    private void UpdateSettledBitmapScaling()
+    {
+        if (DocumentPageImage.Source is not BitmapSource image)
+            return;
+
+        // 細線が画素の間に落ちないよう、縮小表示には周囲の画素を取り込む補間を使う。
+        DpiScale screenDpi = VisualTreeHelper.GetDpi(PageCanvas);
+        double displayWidth = DocumentPageImage.Width * viewport.Scale * screenDpi.DpiScaleX;
+        double displayHeight = DocumentPageImage.Height * viewport.Scale * screenDpi.DpiScaleY;
+        bool isDownsampling = displayWidth < image.PixelWidth || displayHeight < image.PixelHeight;
+        RenderOptions.SetBitmapScalingMode(DocumentPageImage,
+            isDownsampling ? BitmapScalingMode.HighQuality : BitmapScalingMode.Linear);
     }
 }

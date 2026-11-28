@@ -5,7 +5,6 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using CSDViewer.DocuWorks;
 using Microsoft.Win32;
@@ -16,6 +15,7 @@ public partial class MainWindow : Window
 {
     private readonly DocuWorksSession session = new();
     private readonly PageViewport viewport = new();
+    private string? documentPath;
     private int currentPage;
     private int pageCount;
     private bool isBusy;
@@ -76,13 +76,13 @@ public partial class MainWindow : Window
                 throw new IOException("ファイルのパスが無効です。", error);
             }
 
-            var opened = await session.OpenAsync(fullPath);
+            var opened = await session.OpenAsync(fullPath, GetPageRenderTarget());
             currentPage = ViewerSettings.FirstPage;
             pageCount = opened.PageCount;
             ShowPage(opened.FirstPage);
             EmptyDocumentText.Visibility = Visibility.Collapsed;
-            DocumentNameText.Text = Path.GetFileName(fullPath);
-            DocumentNameText.ToolTip = fullPath;
+            documentPath = fullPath;
+            Title = $"{Path.GetFileName(fullPath)} — {ViewerSettings.ApplicationTitle}";
             UpdatePageNumber();
         });
     }
@@ -137,21 +137,23 @@ public partial class MainWindow : Window
 
         await RunDocumentOperationAsync($"{page}ページ目を描画しています…", "ページを表示できませんでした。", async () =>
         {
-            ShowPage(await session.RenderPageAsync(page));
+            ShowPage(await session.RenderFittedPageAsync(page, GetPageRenderTarget()));
             currentPage = page;
             UpdatePageNumber();
         });
     }
 
-    private void ShowPage(BitmapSource image)
+    private void ShowPage(RenderedPage page)
     {
-        previewPage = image;
-        displayedDpi = ViewerSettings.PreviewRenderDpi;
-        DocumentPageImage.Source = image;
-        DocumentPageImage.Width = image.PixelWidth;
-        DocumentPageImage.Height = image.PixelHeight;
-        viewport.SetPageSize(new Size(image.PixelWidth, image.PixelHeight));
+        fittedPage = page;
+        displayedDpi = page.Dpi;
+        DocumentPageImage.Source = page.Image;
+        DocumentPageImage.Width = page.ReferenceSize.Width;
+        DocumentPageImage.Height = page.ReferenceSize.Height;
+        viewport.SetPageSize(page.ReferenceSize);
         ApplyPageTransform();
+        UpdateZoomStatus();
+        UpdateSettledBitmapScaling();
         UpdatePanCursor();
     }
 
@@ -159,8 +161,9 @@ public partial class MainWindow : Window
     {
         viewport.Resize(e.NewSize);
         ApplyPageTransform();
+        UpdateZoomStatus();
         UpdatePanAvailability();
-        ScheduleDetailRender();
+        ScheduleDetailRender(isInteracting: true);
     }
 
     private void PageCanvas_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
@@ -168,10 +171,17 @@ public partial class MainWindow : Window
         if (DocumentPageImage.Source is null)
             return;
 
+        double previousScale = viewport.Scale;
+        Point previousOffset = viewport.Offset;
         viewport.Zoom(e.GetPosition(PageCanvas), e.Delta);
-        ApplyPageTransform();
-        UpdatePanAvailability();
-        ScheduleDetailRender();
+        if (viewport.Scale != previousScale || viewport.Offset != previousOffset)
+        {
+            ApplyPageTransform();
+            UpdateZoomStatus();
+            UpdatePanAvailability();
+            ScheduleDetailRender(isInteracting: true);
+        }
+
         e.Handled = true;
     }
 
@@ -259,13 +269,13 @@ public partial class MainWindow : Window
         try
         {
             await operation();
-            UpdateStatus(string.Empty);
+            UpdateStatus(documentPath ?? ViewerSettings.OpenDocumentHint);
         }
         catch (Exception error) when (error is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException)
         {
             UpdateStatus($"{failure} 対応するDocuWorks x64 APIが見つかりません。");
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or FileFormatException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or FileFormatException or OutOfMemoryException)
         {
             UpdateStatus($"{failure} {error.Message}");
         }
@@ -279,7 +289,7 @@ public partial class MainWindow : Window
 
             if (closeWhenReady)
                 Close();
-            else if (!viewport.IsFit || displayedDpi != ViewerSettings.PreviewRenderDpi)
+            else
                 ScheduleDetailRender();
         }
     }
@@ -289,6 +299,12 @@ public partial class MainWindow : Window
         PageNumberText.Text = $"{currentPage} / {pageCount}";
         AutomationProperties.SetName(PageNumberText, $"{pageCount}ページ中{currentPage}ページ目");
         UIElementAutomationPeer.FromElement(PageNumberText)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    }
+
+    private void UpdateZoomStatus()
+    {
+        if (DocumentPageImage.Source is not null)
+            ZoomStatusText.Text = viewport.IsFit ? $"{viewport.Scale:P0} (全体表示)" : $"{viewport.Scale:P0}";
     }
 
     private void UpdateStatus(string message)

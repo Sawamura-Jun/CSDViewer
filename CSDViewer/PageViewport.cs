@@ -15,8 +15,11 @@ internal sealed class PageViewport
     private bool CanTransform => pageSize.Width > 0 && pageSize.Height > 0
         && viewportSize.Width > 0 && viewportSize.Height > 0;
 
-    private double FitScale => Math.Min(ViewerSettings.MaximumZoomScale,
-        Math.Min(viewportSize.Width / pageSize.Width, viewportSize.Height / pageSize.Height));
+    private double FitScale => CalculateFitScale(pageSize, viewportSize);
+
+    internal static double CalculateFitScale(Size pageSize, Size viewportSize) =>
+        Math.Min(ViewerSettings.MaximumZoomScale,
+            Math.Min(viewportSize.Width / pageSize.Width, viewportSize.Height / pageSize.Height));
 
     internal void SetPageSize(Size size)
     {

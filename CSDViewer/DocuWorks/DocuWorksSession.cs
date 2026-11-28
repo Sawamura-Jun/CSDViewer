@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
@@ -26,12 +27,12 @@ internal sealed class DocuWorksSession : IDisposable
         worker = ready.Task;
     }
 
-    internal Task<(int PageCount, BitmapSource FirstPage)> OpenAsync(string path) => RunAsync(() =>
+    internal Task<(int PageCount, RenderedPage FirstPage)> OpenAsync(string path, PageRenderTarget target) => RunAsync(() =>
     {
         var nextDocument = DocuWorksDocument.Open(path);
         try
         {
-            var firstPage = nextDocument.RenderPage(ViewerSettings.FirstPage, ViewerSettings.PreviewRenderDpi);
+            var firstPage = RenderFittedPage(nextDocument, ViewerSettings.FirstPage, target);
 
             // 新しい文書の表示が成功してから、現在の文書を切り替える。
             document?.Dispose();
@@ -45,18 +46,20 @@ internal sealed class DocuWorksSession : IDisposable
         }
     });
 
-    internal Task<BitmapSource> RenderPageAsync(int page) =>
-        RenderPageAsync(page, ViewerSettings.PreviewRenderDpi, DispatcherPriority.Normal, CancellationToken.None);
+    internal Task<RenderedPage> RenderFittedPageAsync(int page, PageRenderTarget target) =>
+        RunAsync(() => RenderFittedPage(ActiveDocument, page, target));
 
     internal Task<BitmapSource> RenderDetailAsync(int page, int dpi, CancellationToken cancellationToken) =>
-        RenderPageAsync(page, dpi, DispatcherPriority.Background, cancellationToken);
+        RunAsync(() => ActiveDocument.RenderPage(page, dpi, cancellationToken), DispatcherPriority.Background, cancellationToken);
 
-    private Task<BitmapSource> RenderPageAsync(int page, int dpi, DispatcherPriority priority, CancellationToken cancellationToken) =>
-        RunAsync(() =>
-        {
-            var activeDocument = document ?? throw new InvalidOperationException("文書が開かれていません。");
-            return activeDocument.RenderPage(page, dpi, cancellationToken);
-        }, priority, cancellationToken);
+    private DocuWorksDocument ActiveDocument => document ?? throw new InvalidOperationException("文書が開かれていません。");
+
+    private static RenderedPage RenderFittedPage(DocuWorksDocument document, int page, PageRenderTarget target)
+    {
+        Size referenceSize = document.GetPageReferenceSize(page);
+        int dpi = target.SelectFitDpi(referenceSize);
+        return new RenderedPage(document.RenderPage(page, dpi), referenceSize, dpi);
+    }
 
     private async Task<T> RunAsync<T>(Func<T> operation, DispatcherPriority priority = DispatcherPriority.Normal,
         CancellationToken cancellationToken = default)
@@ -76,3 +79,5 @@ internal sealed class DocuWorksSession : IDisposable
         });
     }
 }
+
+internal sealed record RenderedPage(BitmapSource Image, Size ReferenceSize, int Dpi);

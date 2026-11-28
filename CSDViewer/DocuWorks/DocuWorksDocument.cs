@@ -1,5 +1,6 @@
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Windows;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32.SafeHandles;
 
@@ -13,6 +14,7 @@ internal sealed class DocuWorksDocument : IDisposable
     private const int OpenReadOnly = 0;
     private const int NoAuthenticationDialog = 1;
     private const int ColorImage = 1;
+    private const double HundredthsOfMillimeterPerInch = 2540;
 
     private readonly DocumentHandle handle;
 
@@ -50,6 +52,18 @@ internal sealed class DocuWorksDocument : IDisposable
             documentHandle.Dispose();
             throw;
         }
+    }
+
+    internal Size GetPageReferenceSize(int page)
+    {
+        var info = new PageInfo { Size = Marshal.SizeOf<PageInfo>() };
+        CheckResult(GetPageInformation(handle, page, ref info));
+        if (info.Width <= 0 || info.Height <= 0)
+            throw new IOException("ページの寸法を取得できませんでした。");
+
+        // SDKで取得した0.01 mm単位の寸法を、描画DPIに依存しない基準座標に換算する。
+        double pixelsPerSdkUnit = ViewerSettings.ReferenceDpi / HundredthsOfMillimeterPerInch;
+        return new Size(info.Width * pixelsPerSdkUnit, info.Height * pixelsPerSdkUnit);
     }
 
     internal BitmapSource RenderPage(int page, int dpi, CancellationToken cancellationToken = default)
@@ -141,6 +155,19 @@ internal sealed class DocuWorksDocument : IDisposable
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    private struct PageInfo
+    {
+        public int Size;
+        public int Width;
+        public int Height;
+        public int PageType;
+        public int HorizontalResolution;
+        public int VerticalResolution;
+        public int CompressionType;
+        public int Annotations;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     private struct ImageOptions
     {
         public int Size;
@@ -153,6 +180,9 @@ internal sealed class DocuWorksDocument : IDisposable
 
     [DllImport(ApiLibrary, EntryPoint = "XDW_GetDocumentInformation", ExactSpelling = true)]
     private static extern int GetDocumentInformation(DocumentHandle handle, ref DocumentInfo info);
+
+    [DllImport(ApiLibrary, EntryPoint = "XDW_GetPageInformation", ExactSpelling = true)]
+    private static extern int GetPageInformation(DocumentHandle handle, int page, ref PageInfo info);
 
     [DllImport(ApiLibrary, EntryPoint = "XDW_ConvertPageToImageHandle", ExactSpelling = true)]
     private static extern int ConvertPageToImageHandle(DocumentHandle handle, int page, out IntPtr image, ref ImageOptions options);

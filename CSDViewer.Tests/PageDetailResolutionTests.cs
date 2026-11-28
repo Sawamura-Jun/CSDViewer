@@ -1,3 +1,4 @@
+using System.Windows;
 using CSDViewer.DocuWorks;
 
 namespace CSDViewer.Tests;
@@ -9,18 +10,36 @@ public class PageDetailResolutionTests
     [InlineData(1.0, 180)]
     [InlineData(1.6, 240)]
     [InlineData(2.0, 300)]
-    [InlineData(4.0, 300)]
-    public void SelectDpiIncreasesWithScreenScaleUpToTheDetailLimit(double screenScale, int expected)
+    [InlineData(2.5, 360)]
+    [InlineData(3.0, 480)]
+    [InlineData(3.5, 540)]
+    [InlineData(4.0, 600)]
+    [InlineData(32.0, 600)]
+    public void SelectDpiIncreasesWithScreenScaleUpToTheSdkLimit(double screenScale, int expected)
     {
-        Assert.Equal(expected, PageDetailResolution.SelectDpi(992, 1403, screenScale));
+        Assert.Equal(expected, PageDetailResolution.SelectDpi(screenScale));
     }
 
     [Theory]
-    [InlineData(2806, 1984, 227)]
-    [InlineData(4900, 4500, 120)]
-    public void SelectDpiLimitsDetailPixelsForLargePages(int width, int height, int expected)
+    [InlineData(920, 690, 1.0, 180, 180)]
+    [InlineData(920, 690, 1.5, 240, 240)]
+    [InlineData(992, 1403, 1.0, 120, 120)]
+    [InlineData(920, 730, 1.0, 120, 180)]
+    public void SelectFitDpiUsesTheSameScaleAndScreenDpiAsZoom(
+        int pageWidth, int pageHeight, double screenScale, int fitDpi, int zoomedDpi)
     {
-        Assert.Equal(expected, PageDetailResolution.SelectDpi(width, height, 4));
+        var pageSize = new Size(pageWidth, pageHeight);
+        var target = new PageRenderTarget(new Size(1020, 600), screenScale);
+        var viewport = new PageViewport();
+        viewport.Resize(target.ViewportSize);
+        viewport.SetPageSize(pageSize);
+
+        Assert.Equal(fitDpi, target.SelectFitDpi(pageSize));
+        Assert.Equal(target.SelectFitDpi(pageSize), target.SelectDpi(viewport.Scale));
+
+        viewport.Zoom(new Point(500, 300), 120);
+
+        Assert.Equal(zoomedDpi, target.SelectDpi(viewport.Scale));
     }
 
     [Fact]
