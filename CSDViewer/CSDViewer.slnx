@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="CSDViewer.csproj" />
+  <Project Path="../CSDViewer.Tests/CSDViewer.Tests.csproj" />
+</Solution>

@@ -1,0 +1,70 @@
+<Window x:Class="CSDViewer.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:CSDViewer"
+        Title="CSDViewer"
+        Width="{x:Static local:ViewerSettings.WindowWidth}"
+        Height="{x:Static local:ViewerSettings.WindowHeight}"
+        MinWidth="{x:Static local:ViewerSettings.MinimumWindowWidth}"
+        MinHeight="{x:Static local:ViewerSettings.MinimumWindowHeight}"
+        WindowStartupLocation="CenterScreen">
+    <Window.CommandBindings>
+        <CommandBinding Command="ApplicationCommands.Open" CanExecute="CanOpenDocument" Executed="OpenDocument" />
+        <CommandBinding Command="NavigationCommands.PreviousPage" CanExecute="CanGoToPreviousPage" Executed="GoToPreviousPage" />
+        <CommandBinding Command="NavigationCommands.NextPage" CanExecute="CanGoToNextPage" Executed="GoToNextPage" />
+    </Window.CommandBindings>
+    <Window.InputBindings>
+        <KeyBinding Key="PageUp" Command="NavigationCommands.PreviousPage" />
+        <KeyBinding Key="PageDown" Command="NavigationCommands.NextPage" />
+    </Window.InputBindings>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="16,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <Button x:Name="OpenDocumentButton" Grid.Column="0" Command="ApplicationCommands.Open"
+                    Content="ファイルを開く…" ToolTip="ファイルを開く (Ctrl+O)" />
+            <TextBlock x:Name="DocumentNameText" Grid.Column="1" Margin="16,0" VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis" />
+            <Button x:Name="PreviousPageButton" Grid.Column="2" Command="NavigationCommands.PreviousPage"
+                    Content="前のページ" ToolTip="前のページ (Page Up)" />
+            <TextBlock x:Name="PageNumberText" Grid.Column="3" MinWidth="72" Margin="6,0"
+                       VerticalAlignment="Center" TextAlignment="Center" Text="—"
+                       AutomationProperties.Name="ページ番号" AutomationProperties.LiveSetting="Polite" />
+            <Button x:Name="NextPageButton" Grid.Column="4" Command="NavigationCommands.NextPage"
+                    Content="次のページ" ToolTip="次のページ (Page Down)" />
+        </Grid>
+
+        <Border Grid.Row="1" Background="#191919" BorderBrush="#383838" BorderThickness="0,1" ClipToBounds="True">
+            <Grid>
+                <TextBlock x:Name="EmptyDocumentText" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Foreground="#C4C4C4" Text="DocuWorks文書（.xdw）とバインダー（.xbd）を開けます。" />
+                <Image x:Name="DocumentPageImage" Margin="{x:Static local:ViewerSettings.PageMargin}"
+                       Stretch="Uniform" AutomationProperties.Name="文書ページ" />
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="2" Margin="16,0" MinHeight="30">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="DocumentStatusText" Grid.Column="0" Margin="0,5" VerticalAlignment="Center"
+                       TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            <ProgressBar x:Name="DocumentProgressBar" Grid.Column="1" Width="104" Height="4" Margin="12,0,0,0"
+                         VerticalAlignment="Center" Visibility="Collapsed" AutomationProperties.Name="ページ描画の進行状況" />
+        </Grid>
+    </Grid>
+</Window>
