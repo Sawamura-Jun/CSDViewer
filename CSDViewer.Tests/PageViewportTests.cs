@@ -95,4 +95,38 @@ public class PageViewportTests
         Assert.Equal(0.5, viewport.Scale);
         Assert.Equal(new Point(0, 150), viewport.Offset);
     }
+
+    [Fact]
+    public void PreservingFitScaleDuringResizeKeepsThePageCentered()
+    {
+        var viewport = new PageViewport();
+        viewport.Resize(new Size(800, 600));
+        viewport.SetPageSize(new Size(1200, 1200));
+
+        viewport.Resize(new Size(601, 601), preserveScale: true);
+
+        Assert.True(viewport.IsFit);
+        Assert.Equal(0.5, viewport.Scale);
+        Assert.Equal(new Point(0.5, 0.5), viewport.Offset);
+    }
+
+    [Fact]
+    public void ZoomAfterResizeKeepsThePagePointUnderTheNewAnchor()
+    {
+        var viewport = new PageViewport();
+        viewport.Resize(new Size(600, 600));
+        viewport.SetPageSize(new Size(1200, 1200));
+        Point pagePoint = viewport.ViewToPage(new Point(350, 300));
+
+        viewport.Resize(new Size(650, 650), preserveScale: true);
+        var movedAnchor = new Point(375, 325);
+        viewport.ZoomToScale(movedAnchor, 0.625, pagePoint);
+
+        Assert.False(viewport.IsFit);
+        Assert.Equal(0.625, viewport.Scale);
+        Assert.Equal(pagePoint, viewport.ViewToPage(movedAnchor));
+        viewport.Fit();
+        Assert.True(viewport.IsFit);
+        Assert.Equal(650.0 / 1200, viewport.Scale);
+    }
 }

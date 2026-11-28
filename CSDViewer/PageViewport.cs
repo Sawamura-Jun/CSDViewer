@@ -27,14 +27,14 @@ internal sealed class PageViewport
         Fit();
     }
 
-    internal void Resize(Size size)
+    internal void Resize(Size size, bool preserveScale = false)
     {
         Size previousSize = viewportSize;
         viewportSize = size;
         if (!CanTransform)
             return;
 
-        if (IsFit || Scale <= FitScale)
+        if (!preserveScale && (IsFit || Scale <= FitScale))
         {
             Fit();
             return;
@@ -49,8 +49,7 @@ internal sealed class PageViewport
         if (!CanTransform || wheelDelta == 0)
             return;
 
-        double factor = Math.Pow(ViewerSettings.WheelZoomFactor, wheelDelta / ViewerSettings.MouseWheelDeltaPerStep);
-        double targetScale = Math.Min(ViewerSettings.MaximumZoomScale, Scale * factor);
+        double targetScale = GetWheelZoomScale(wheelDelta);
         double fitThreshold = wheelDelta < 0 ? FitScale * ViewerSettings.FitSnapToleranceRatio : FitScale;
         if (targetScale <= fitThreshold)
         {
@@ -58,12 +57,31 @@ internal sealed class PageViewport
             return;
         }
 
-        if (targetScale == Scale)
+        ZoomToScale(anchor, targetScale);
+    }
+
+    internal double GetWheelZoomScale(int wheelDelta) => Math.Min(ViewerSettings.MaximumZoomScale,
+        Scale * Math.Pow(ViewerSettings.WheelZoomFactor, wheelDelta / ViewerSettings.MouseWheelDeltaPerStep));
+
+    internal Point ViewToPage(Point point) => new((point.X - Offset.X) / Scale, (point.Y - Offset.Y) / Scale);
+
+    internal void ZoomToScale(Point anchor, double targetScale, Point? pageAnchor = null)
+    {
+        if (!CanTransform)
+            return;
+
+        if (targetScale <= FitScale)
+        {
+            Fit();
+            return;
+        }
+
+        if (targetScale == Scale && pageAnchor is null)
             return;
 
         // マウス直下のページ座標が動かないように、倍率に合わせて画像の位置を補正する。
-        double scaleRatio = targetScale / Scale;
-        Offset = anchor - (anchor - Offset) * scaleRatio;
+        Point pagePoint = pageAnchor ?? ViewToPage(anchor);
+        Offset = new Point(anchor.X - pagePoint.X * targetScale, anchor.Y - pagePoint.Y * targetScale);
         Scale = targetScale;
         IsFit = false;
         ClampOffset();
@@ -80,7 +98,7 @@ internal sealed class PageViewport
         return Offset != previousOffset;
     }
 
-    private void Fit()
+    internal void Fit()
     {
         IsFit = true;
         if (!CanTransform)

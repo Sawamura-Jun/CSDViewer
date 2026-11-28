@@ -9,6 +9,7 @@ public partial class App : Application
     private readonly string[] startupPaths = [];
     private TrayIcon? trayIcon;
     private bool exiting;
+    internal bool LastClosedFitWheelZoomEnabled { get; private set; }
 
     public App()
     {
@@ -77,6 +78,9 @@ public partial class App : Application
 
     private void ViewerWindow_Closed(object? sender, EventArgs e)
     {
+        if (sender is MainWindow window)
+            LastClosedFitWheelZoomEnabled = window.IsFitWheelZoomEnabled;
+
         var remaining = Windows.OfType<MainWindow>().FirstOrDefault(window => !ReferenceEquals(window, sender));
         // 常駐中に閉じたウィンドウやその画像が保持されないようにする。
         if (ReferenceEquals(MainWindow, sender))

@@ -18,6 +18,10 @@
         <!-- Fluentのボタンテンプレートを使い、ホバー時の背景色をCSTViewerに揃える。 -->
         <SolidColorBrush x:Key="ButtonBackgroundPointerOver"
                          Color="{x:Static local:ViewerSettings.ToolbarButtonHoverBackground}" />
+        <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver"
+                         Color="{x:Static local:ViewerSettings.ToolbarButtonHoverBackground}" />
+        <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver"
+                         Color="{x:Static local:ViewerSettings.ToolbarCheckedButtonHoverBackground}" />
         <Style TargetType="{x:Type local:ToolbarIcon}">
             <Setter Property="IsHitTestVisible" Value="False" />
             <Style.Triggers>
@@ -32,6 +36,7 @@
         <CommandBinding Command="ApplicationCommands.Open" CanExecute="CanOpenDocument" Executed="OpenDocument" />
         <CommandBinding Command="{x:Static local:MainWindow.OpenInDocuWorksCommand}"
                         CanExecute="CanOpenInDocuWorks" Executed="OpenInDocuWorks" />
+        <CommandBinding Command="{x:Static local:MainWindow.FitPageCommand}" CanExecute="CanFitPage" Executed="FitPage" />
         <CommandBinding Command="NavigationCommands.PreviousPage" CanExecute="CanGoToPreviousPage" Executed="GoToPreviousPage" />
         <CommandBinding Command="NavigationCommands.NextPage" CanExecute="CanGoToNextPage" Executed="GoToNextPage" />
     </Window.CommandBindings>
@@ -70,6 +75,44 @@
                     <ToolTip FontSize="{x:Static local:ViewerSettings.UiFontSize}" Content="ファイルを開く (Ctrl+O)" />
                 </Button.ToolTip>
             </Button>
+            <StackPanel Orientation="Horizontal">
+                <Button x:Name="FitPageButton" Command="{x:Static local:MainWindow.FitPageCommand}"
+                        AutomationProperties.Name="全体表示" AutomationProperties.AcceleratorKey="F"
+                        ToolTipService.ShowOnDisabled="True"
+                        FontSize="{x:Static local:ViewerSettings.UiFontSize}" MinWidth="0" MinHeight="0"
+                        Height="{x:Static local:ViewerSettings.ToolbarButtonHeight}"
+                        Margin="{x:Static local:ViewerSettings.ToolbarButtonMargin}"
+                        Padding="{x:Static local:ViewerSettings.ToolbarButtonPadding}">
+                    <local:ToolbarIcon Glyph="&#xE9A6;" />
+                    <Button.ToolTip>
+                        <ToolTip FontSize="{x:Static local:ViewerSettings.UiFontSize}"
+                                 Content="全体表示 (F)。全体表示中は倍率を保ったまま余白を詰めます。" />
+                    </Button.ToolTip>
+                </Button>
+                <ToggleButton x:Name="FitWheelZoomButton"
+                              AutomationProperties.Name="ウィンドウ連動ズーム" AutomationProperties.AcceleratorKey="A"
+                              FontSize="{x:Static local:ViewerSettings.UiFontSize}" MinWidth="0" MinHeight="0"
+                              Height="{x:Static local:ViewerSettings.ToolbarButtonHeight}"
+                              Margin="{x:Static local:ViewerSettings.ToolbarButtonMargin}"
+                              Padding="{x:Static local:ViewerSettings.ToolbarButtonPadding}">
+                    <local:ToolbarIcon Glyph="&#xE8A7;">
+                        <local:ToolbarIcon.Style>
+                            <Style TargetType="{x:Type local:ToolbarIcon}" BasedOn="{StaticResource {x:Type local:ToolbarIcon}}">
+                                <Style.Triggers>
+                                    <!-- 選択中はFluentテーマの前景色をアイコンにも適用する。 -->
+                                    <DataTrigger Binding="{Binding IsChecked, ElementName=FitWheelZoomButton}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource ToggleButtonForegroundChecked}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </local:ToolbarIcon.Style>
+                    </local:ToolbarIcon>
+                    <ToggleButton.ToolTip>
+                        <ToolTip FontSize="{x:Static local:ViewerSettings.UiFontSize}"
+                                 Content="ウィンドウ連動ズーム (A)。ホイールズームに合わせてウィンドウの大きさを変えます。" />
+                    </ToggleButton.ToolTip>
+                </ToggleButton>
+            </StackPanel>
             <Button x:Name="PreviousPageButton" Command="NavigationCommands.PreviousPage"
                     AutomationProperties.Name="前のページ" ToolTipService.ShowOnDisabled="True"
                     FontSize="{x:Static local:ViewerSettings.UiFontSize}" MinWidth="0" MinHeight="0"
@@ -133,7 +176,7 @@
                        Text="—" ToolTip="ページ番号" AutomationProperties.Name="ページ番号"
                        AutomationProperties.LiveSetting="Polite" />
             <TextBlock x:Name="ZoomStatusText" Grid.Column="3" Margin="12,0,0,0" VerticalAlignment="Center"
-                       Text="—" ToolTip="表示倍率" />
+                       Text="—" ToolTip="表示倍率／全体表示 (F)／ウィンドウ連動ズーム (A)" />
         </Grid>
     </Grid>
 </Window>

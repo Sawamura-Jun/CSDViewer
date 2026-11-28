@@ -14,6 +14,7 @@ namespace CSDViewer;
 public partial class MainWindow : Window
 {
     public static RoutedCommand OpenInDocuWorksCommand { get; } = new();
+    public static RoutedCommand FitPageCommand { get; } = new();
 
     private readonly DocuWorksSession session = new();
     private readonly PageViewport viewport = new();
@@ -32,6 +33,10 @@ public partial class MainWindow : Window
         };
         detailTimer.Tick += DetailTimer_Tick;
         InitializeComponent();
+        FitWheelZoomButton.IsChecked = (Application.Current as App)?.LastClosedFitWheelZoomEnabled ?? false;
+        FitWheelZoomButton.Checked += FitWheelZoomButton_StateChanged;
+        FitWheelZoomButton.Unchecked += FitWheelZoomButton_StateChanged;
+        UpdateZoomStatus();
     }
 
     private void CanOpenDocument(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = !isBusy;
@@ -139,6 +144,22 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (e.Key == ViewerSettings.FitShortcutKey)
+        {
+            e.Handled = true;
+            if (!e.IsRepeat && FitPageCommand.CanExecute(null, this))
+                FitPageCommand.Execute(null, this);
+            return;
+        }
+
+        if (e.Key == ViewerSettings.FitWheelZoomShortcutKey)
+        {
+            e.Handled = true;
+            if (!e.IsRepeat)
+                FitWheelZoomButton.IsChecked = !IsFitWheelZoomEnabled;
+            return;
+        }
+
         if (e.Key is not (Key.PageUp or Key.PageDown))
             return;
 
@@ -179,11 +200,9 @@ public partial class MainWindow : Window
 
     private void PageCanvas_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        viewport.Resize(e.NewSize);
-        ApplyPageTransform();
-        UpdateZoomStatus();
-        UpdatePanAvailability();
-        ScheduleDetailRender(isInteracting: true);
+        viewport.Resize(e.NewSize, preserveScale: isResizingToPage);
+        if (!isResizingToPage)
+            RefreshPageView();
     }
 
     private void PageCanvas_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
@@ -193,16 +212,25 @@ public partial class MainWindow : Window
 
         double previousScale = viewport.Scale;
         Point previousOffset = viewport.Offset;
-        viewport.Zoom(e.GetPosition(PageCanvas), e.Delta);
-        if (viewport.Scale != previousScale || viewport.Offset != previousOffset)
-        {
-            ApplyPageTransform();
-            UpdateZoomStatus();
-            UpdatePanAvailability();
-            ScheduleDetailRender(isInteracting: true);
-        }
+        bool wasFit = viewport.IsFit;
+        Point anchor = e.GetPosition(PageCanvas);
+        if (IsFitWheelZoomEnabled && fittedPage is { } page)
+            ZoomWithWindow(anchor, e.Delta, page.ReferenceSize);
+        else
+            viewport.Zoom(anchor, e.Delta);
+
+        if (viewport.Scale != previousScale || viewport.Offset != previousOffset || viewport.IsFit != wasFit)
+            RefreshPageView();
 
         e.Handled = true;
+    }
+
+    private void RefreshPageView()
+    {
+        ApplyPageTransform();
+        UpdateZoomStatus();
+        UpdatePanAvailability();
+        ScheduleDetailRender(isInteracting: true);
     }
 
     private void PageCanvas_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -324,8 +352,9 @@ public partial class MainWindow : Window
 
     private void UpdateZoomStatus()
     {
-        if (DocumentPageImage.Source is not null)
-            ZoomStatusText.Text = viewport.IsFit ? $"{viewport.Scale:P0} (全体表示)" : $"{viewport.Scale:P0}";
+        string status = DocumentPageImage.Source is null ? "—"
+            : viewport.IsFit ? $"{viewport.Scale:P0} (全体表示)" : $"{viewport.Scale:P0}";
+        ZoomStatusText.Text = IsFitWheelZoomEnabled ? $"{status} · 連動ズーム" : status;
     }
 
     private void UpdateStatus(string message)

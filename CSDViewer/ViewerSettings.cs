@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
 
 namespace CSDViewer;
@@ -27,6 +28,7 @@ public static class ViewerSettings
     internal const string TrayMenuBorder = "#454545";
 
     public static Color ToolbarButtonHoverBackground { get; } = Color.FromRgb(61, 61, 61);
+    public static Color ToolbarCheckedButtonHoverBackground { get; } = Color.FromRgb(120, 213, 255);
     public static Thickness MainToolbarMargin { get; } = new(12, 10, 12, 6);
     public static Thickness ToolbarButtonMargin { get; } = new(0, 0, 4, 4);
     public static Thickness ToolbarButtonPadding { get; } = new(10, 1, 10, 1);
@@ -45,4 +47,8 @@ public static class ViewerSettings
     internal const double MouseWheelDeltaPerStep = 120;
     internal const double MaximumZoomScale = 32;
     internal const double FitSnapToleranceRatio = 1.01;
+    internal const Key FitShortcutKey = Key.F;
+    internal const Key FitWheelZoomShortcutKey = Key.A;
+    // DPI変換による表示領域の丸めを許容する幅（DIP）。
+    internal const double FitWindowPaddingTolerance = 1;
 }

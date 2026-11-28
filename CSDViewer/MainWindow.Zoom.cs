@@ -1,0 +1,120 @@
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
+
+namespace CSDViewer;
+
+public partial class MainWindow
+{
+    private bool isResizingToPage;
+    internal bool IsFitWheelZoomEnabled => FitWheelZoomButton.IsChecked == true;
+
+    private void FitWheelZoomButton_StateChanged(object sender, RoutedEventArgs e) => UpdateZoomStatus();
+
+    private void CanFitPage(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = !isBusy && fittedPage is not null;
+
+    private void FitPage(object sender, ExecutedRoutedEventArgs e)
+    {
+        if (isBusy || fittedPage is not { } page)
+            return;
+
+        StopPanning();
+        // 全体表示中は余白を詰め、拡大中はウィンドウの寸法を保って全体表示へ戻す。
+        if (viewport.IsFit && HasPageCanvasSize)
+            ResizeWindowToPage(page.ReferenceSize);
+        else
+            viewport.Fit();
+
+        RefreshPageView();
+    }
+
+    private bool HasPageCanvasSize => PageCanvas.ActualWidth > 0 && PageCanvas.ActualHeight > 0;
+
+    private void ZoomWithWindow(Point anchor, int delta, Size pageSize)
+    {
+        if (delta == 0 || !HasPageCanvasSize)
+            return;
+
+        double scale = viewport.GetWheelZoomScale(delta);
+        if (delta > 0 && scale == viewport.Scale)
+            return;
+
+        StopPanning();
+        if (WindowState == WindowState.Maximized && (delta > 0
+            || (pageSize.Width * scale >= PageCanvas.ActualWidth && pageSize.Height * scale >= PageCanvas.ActualHeight)))
+        {
+            viewport.ZoomToScale(anchor, scale);
+            return;
+        }
+
+        Point pageAnchor = viewport.ViewToPage(anchor);
+        Point screenOrigin = PageCanvas.PointToScreen(new Point());
+        DpiScale dpi = VisualTreeHelper.GetDpi(PageCanvas);
+        ResizeWindowToPage(pageSize, scale);
+
+        double width = PageCanvas.ActualWidth;
+        double height = PageCanvas.ActualHeight;
+        if (pageSize.Width * scale <= width + ViewerSettings.FitWindowPaddingTolerance
+            && pageSize.Height * scale <= height + ViewerSettings.FitWindowPaddingTolerance)
+        {
+            viewport.Fit();
+            return;
+        }
+
+        // ウィンドウが移動しても、マウス直下のページ座標を保つ。
+        Vector screenShift = screenOrigin - PageCanvas.PointToScreen(new Point());
+        DpiScale newDpi = VisualTreeHelper.GetDpi(PageCanvas);
+        var newAnchor = new Point(
+            Math.Clamp((anchor.X * dpi.DpiScaleX + screenShift.X) / newDpi.DpiScaleX, 0, width),
+            Math.Clamp((anchor.Y * dpi.DpiScaleY + screenShift.Y) / newDpi.DpiScaleY, 0, height));
+        viewport.ZoomToScale(newAnchor, scale, pageAnchor);
+    }
+
+    private void ResizeWindowToPage(Size pageSize, double? zoomScale = null)
+    {
+        double scale = zoomScale ?? viewport.Scale;
+        double pageWidth = pageSize.Width * scale;
+        double pageHeight = pageSize.Height * scale;
+        double padding = 0;
+        if (zoomScale is null)
+        {
+            // 両辺に共通する余白を残し、縦横比の違いで生じた余白を詰める。
+            padding = Math.Min(PageCanvas.ActualWidth - pageWidth, PageCanvas.ActualHeight - pageHeight);
+            if (padding < ViewerSettings.FitWindowPaddingTolerance)
+                padding = 0;
+        }
+
+        // 浮動小数点の微小な誤差で切り上げ後の寸法が1増えるのを防ぐ。
+        double contentWidth = Math.Ceiling(Math.Round(pageWidth + padding, 6));
+        double contentHeight = Math.Ceiling(Math.Round(pageHeight + padding, 6));
+        var (center, workArea) = WindowScreen.GetResizeArea(this, alignVisibleFrame: zoomScale.HasValue);
+        double maxWidth = zoomScale.HasValue ? Math.Max(MinWidth, workArea.Width) : MaxWidth;
+        double maxHeight = zoomScale.HasValue ? Math.Max(MinHeight, workArea.Height) : MaxHeight;
+        isResizingToPage = true;
+        try
+        {
+            WindowState = WindowState.Normal;
+            UpdateLayout();
+            // ツールバーが折り返すなど、表示領域以外の高さが変わった場合は再計算する。
+            for (int pass = 0; pass < 2; pass++)
+            {
+                double width = Math.Clamp(contentWidth + Math.Max(0, ActualWidth - PageCanvas.ActualWidth), MinWidth, maxWidth);
+                double height = Math.Clamp(contentHeight + Math.Max(0, ActualHeight - PageCanvas.ActualHeight), MinHeight, maxHeight);
+                double left = Math.Clamp(center.X - width / 2, workArea.Left, Math.Max(workArea.Left, workArea.Right - width));
+                double top = Math.Clamp(center.Y - height / 2, workArea.Top, Math.Max(workArea.Top, workArea.Bottom - height));
+                if (Width == width && Height == height && Left == left && Top == top)
+                    break;
+
+                Width = width;
+                Height = height;
+                Left = left;
+                Top = top;
+                UpdateLayout();
+            }
+        }
+        finally
+        {
+            isResizingToPage = false;
+        }
+    }
+}
