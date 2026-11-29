@@ -7,7 +7,7 @@ namespace CSDViewer;
 public static class ViewerSettings
 {
     public const string ApplicationName = "CSDViewer";
-    public const string ApplicationTitle = ApplicationName + " v1.1.1";
+    public const string ApplicationTitle = ApplicationName + " v1.1.2";
     public const double WindowWidth = 1000;
     public const double WindowHeight = 708;
     public const double MinimumWindowWidth = 600;
