@@ -79,6 +79,24 @@ public class PageViewportTests
     }
 
     [Fact]
+    public void RevealScrollsToAnOffscreenResultOnARotatedPageWithoutChangingZoom()
+    {
+        var viewport = new PageViewport();
+        var windowSize = new Size(600, 600);
+        var visibleArea = new Rect(windowSize);
+        viewport.Resize(windowSize);
+        viewport.SetPageSize(new Size(1200, 900), rotation: 1);
+        viewport.ZoomToScale(new Point(300, 300), 1);
+        var result = new Rect(12, 12, 120, 40);
+
+        Assert.False(visibleArea.Contains(viewport.GetViewBounds(result)));
+        Assert.True(viewport.Reveal(result));
+        Assert.True(visibleArea.Contains(viewport.GetViewBounds(result)));
+        Assert.False(viewport.Reveal(result));
+        Assert.Equal(1, viewport.Scale);
+    }
+
+    [Fact]
     public void FitUpdatesWhenTheWindowIsResizedOrThePageChanges()
     {
         var viewport = new PageViewport();

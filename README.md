@@ -21,6 +21,8 @@ CSDViewer は、DocuWorks 文書（`.xdw`）とバインダー（`.xbd`）を閲
 | 操作 | キー・マウス操作 |
 | --- | --- |
 | 前後のページへ移動 | `Page Up` / `Page Down` または `1` / `2` |
+| DocuWorksの埋め込みテキストを検索 | 検索欄に入力して `Enter`。前の一致は `B`、次の一致は `N` |
+| 図面画像をTesseractで検索 | 虫眼鏡を `Ctrl`＋クリック、または `Ctrl+B` / `Ctrl+N`。検索欄では `Ctrl+Enter` |
 | 同じフォルダーの前後の文書へ移動 | `Q` / `W`。`F5` でファイル一覧を更新 |
 | 拡大・縮小 | ページ上でマウスホイール。`A` でウィンドウ連動ズームを切り替え |
 | 拡大したページを移動 | 左ドラッグ |
@@ -54,6 +56,8 @@ dotnet run --project .\CSDViewer\CSDViewer.csproj
 `CSDViewer/` に WPF アプリ本体、`CSDViewer.Tests/` に xUnit テストがあります。実際の文書表示を確認するには、動作環境を満たす PC で `.xdw` または `.xbd` を開いてください。
 
 配布用の x64 ビルドを作るには、次のコマンドを実行します。発行先は `CSDViewer/bin/Release/net10.0-windows/win-x64/publish/` です。配布先の PC には .NET 10 デスクトップランタイム（x64）が必要です。
+
+発行前に、CSTViewer と同じ Windows x64 の Tesseract 5 一式を `resources/Tesseract-OCR/` に配置します。別の場所を使う場合は `-p:TesseractBundleDir=<フォルダー>` を指定します。発行時に実行ファイル、依存 DLL、学習データがアプリと同じ場所の `Tesseract-OCR/` にコピーされます。
 
 ```powershell
 dotnet publish .\CSDViewer\CSDViewer.csproj -c Release -r win-x64 --self-contained false
