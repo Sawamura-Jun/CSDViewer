@@ -49,13 +49,58 @@ public class DocuWorksDiffTests
     });
 
     [Fact]
-    public void GetOutputPath_UsesPicturesAndNewDocumentBaseName()
+    public void GetOutputDirectory_UsesWindowsPicturesFolder()
     {
         string pictures = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures,
             Environment.SpecialFolderOption.DoNotVerify);
-        string? output = pictures.Length == 0 ? null : Path.Combine(pictures, "新版 図面_dif.xdw");
-        string newPath = Path.Combine(Path.GetTempPath(), "新版 図面.xbd");
-        Assert.Equal(output, DocuWorksDiff.GetOutputPath(newPath));
+        Assert.Equal(pictures, DocuWorksDiff.GetOutputDirectory());
+    }
+
+    [Fact]
+    public void Publish_AppendsTimestampAndKeepsAnOpenResultWithTheSameName()
+    {
+        var directory = Directory.CreateTempSubdirectory("CSDViewer-diff-test-");
+        try
+        {
+            string newPath = Path.Combine(Path.GetTempPath(), "新版 図面.xbd");
+            var timestamp = new DateTime(2026, 11, 29, 16, 30, 45, 123);
+            string staging = DocuWorksDiff.GetStagingPath(directory.FullName);
+            File.WriteAllText(staging, "first result");
+            string first;
+            using (File.Open(staging, FileMode.Open, FileAccess.Write, FileShare.Delete))
+                first = DocuWorksDiff.Publish(staging, newPath, timestamp, CancellationToken.None);
+            Assert.Equal(Path.Combine(directory.FullName, "新版 図面_dif_20261129_163045_123.xdw"), first);
+
+            string second;
+            using (File.Open(first, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                File.WriteAllText(staging, "second result");
+                using var stagingHandle = File.Open(staging, FileMode.Open, FileAccess.Write, FileShare.Delete);
+                second = DocuWorksDiff.Publish(staging, newPath, timestamp, CancellationToken.None);
+            }
+
+            Assert.Equal(Path.Combine(directory.FullName, "新版 図面_dif_20261129_163045_124.xdw"), second);
+            Assert.Equal("first result", File.ReadAllText(first));
+            Assert.Equal("second result", File.ReadAllText(second));
+            Assert.False(File.Exists(staging));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("図面_dif.xdw", true)]
+    [InlineData("図面_DIF_20261129_163045_123.XDW", true)]
+    [InlineData("図面_dif_20261129_163045_123.xbd", false)]
+    [InlineData("図面_dif_不明.xdw", false)]
+    [InlineData("図面.xdw", false)]
+    public void IsOutputPath_RecognizesCurrentAndLegacyResultsInTheOutputDirectory(string fileName, bool expected)
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "Pictures");
+        Assert.Equal(expected, DocuWorksDiff.IsOutputPath(Path.Combine(directory, fileName), directory));
+        Assert.False(DocuWorksDiff.IsOutputPath(Path.Combine(directory, "AnotherFolder", fileName), directory));
     }
 
     private static BitmapSource CreatePage(int width, int height, params Color[] colors) =>

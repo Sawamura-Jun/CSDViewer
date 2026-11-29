@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Windows;
@@ -9,19 +8,37 @@ namespace CSDViewer.DocuWorks;
 
 internal static class DocuWorksDiff
 {
-    internal static string? GetOutputPath(string newPath)
+    private const string TimestampMarker = ViewerSettings.DiffFileMarker + "_";
+    private const int FileExistsHResult = unchecked((int)0x80070050);
+    private const int AlreadyExistsHResult = unchecked((int)0x800700B7);
+
+    internal static string GetOutputDirectory()
     {
         // Windowsでピクチャの場所を変更している場合は、変更先に保存する。
-        string pictures = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures,
+        return Environment.GetFolderPath(Environment.SpecialFolder.MyPictures,
             Environment.SpecialFolderOption.DoNotVerify);
-        return pictures.Length == 0 ? null
-            : Path.Combine(pictures, Path.GetFileNameWithoutExtension(newPath) + ViewerSettings.DiffFileSuffix);
     }
 
-    internal static string GetStagingPath(string output) =>
-        Path.Combine(Path.GetDirectoryName(output)!, $".CSDViewer-diff-{Guid.NewGuid():N}.tmp");
+    internal static bool IsOutputPath(string path, string outputDirectory)
+    {
+        if (!string.Equals(Path.GetDirectoryName(path), Path.TrimEndingDirectorySeparator(outputDirectory), StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(Path.GetExtension(path), ViewerSettings.DiffFileExtension, StringComparison.OrdinalIgnoreCase))
+            return false;
 
-    internal static void Write(DocuWorksDocument oldDocument, DocuWorksDocument newDocument, string stagingPath,
+        string name = Path.GetFileNameWithoutExtension(path);
+        // 以前の形式で保存された差分も比較候補から外す。
+        if (name.EndsWith(ViewerSettings.DiffFileMarker, StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        int marker = name.LastIndexOf(TimestampMarker, StringComparison.OrdinalIgnoreCase);
+        return marker >= 0 && DateTime.TryParseExact(name.AsSpan(marker + TimestampMarker.Length),
+            ViewerSettings.DiffTimestampFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
+    }
+
+    internal static string GetStagingPath(string outputDirectory) =>
+        Path.Combine(outputDirectory, $".CSDViewer-diff-{Guid.NewGuid():N}.tmp");
+
+    internal static string Write(DocuWorksDocument oldDocument, DocuWorksDocument newDocument, string newPath, string stagingPath,
         IProgress<(int Completed, int Total)> progress, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
@@ -46,10 +63,14 @@ internal static class DocuWorksDiff
                 result.Save();
             }
 
-            // 保存先と同じフォルダーに完成品を用意し、最後の名前変更で公開する。
             token.ThrowIfCancellationRequested();
             progress.Report((pages, pages));
-            File.Copy(document, stagingPath);
+            using var input = File.OpenRead(document);
+            using var staging = new FileStream(stagingPath, FileMode.CreateNew, FileAccess.Write, FileShare.Delete);
+            input.CopyTo(staging);
+            staging.Flush();
+            // 他のプロセスが一時ファイルを読み書き用に開く前に、ハンドルを保持したまま名前を変える。
+            return Publish(stagingPath, newPath, DateTime.Now, token);
         }
         finally
         {
@@ -59,7 +80,7 @@ internal static class DocuWorksDiff
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                Trace.TraceWarning("差分の一時ファイルを削除できませんでした。{0}", error.Message);
+                // 一時フォルダーを削除できなくても、差分の保存結果には影響させない。
             }
         }
 
@@ -82,12 +103,34 @@ internal static class DocuWorksDiff
         }
     }
 
+    internal static string Publish(string stagingPath, string newPath, DateTime timestamp, CancellationToken token)
+    {
+        string directory = Path.GetDirectoryName(stagingPath)!;
+        string prefix = Path.GetFileNameWithoutExtension(newPath) + TimestampMarker;
+        while (true)
+        {
+            token.ThrowIfCancellationRequested();
+            string date = timestamp.ToString(ViewerSettings.DiffTimestampFormat, CultureInfo.InvariantCulture);
+            string output = Path.Combine(directory, prefix + date + ViewerSettings.DiffFileExtension);
+            try
+            {
+                File.Move(stagingPath, output);
+                return output;
+            }
+            catch (IOException error) when (error.HResult is FileExistsHResult or AlreadyExistsHResult)
+            {
+                // 同名のファイルがある場合は時刻を1ミリ秒進めて次の名前を試す。
+                timestamp = timestamp.AddMilliseconds(1);
+            }
+        }
+    }
+
     internal static void DeleteStagingFile(string path)
     {
         try { File.Delete(path); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            Trace.TraceWarning("差分の一時ファイルを削除できませんでした。{0}", error.Message);
+            // 一時ファイルを削除できなくても、元の処理結果を保持する。
         }
     }
 

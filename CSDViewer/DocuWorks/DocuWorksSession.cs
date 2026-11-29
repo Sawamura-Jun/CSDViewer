@@ -89,13 +89,13 @@ internal sealed class DocuWorksSession : IDisposable
         return PageCropPng.Encode(image, referenceSize, selection, rotation);
     }, cancellationToken: token);
 
-    internal Task WriteDiffAsync(string oldPath, string stagingPath, IProgress<(int Completed, int Total)> progress,
+    internal Task<string> WriteDiffAsync(string oldPath, string stagingPath, IProgress<(int Completed, int Total)> progress,
         CancellationToken token) => RunAsync(() =>
     {
         using var oldDocument = string.Equals(oldPath, ActiveDocumentPath, StringComparison.OrdinalIgnoreCase)
             ? null : DocuWorksDocument.Open(oldPath);
         var newDocument = ActiveDocument;
-        DocuWorksDiff.Write(oldDocument ?? newDocument, newDocument, stagingPath, progress, token);
+        return DocuWorksDiff.Write(oldDocument ?? newDocument, newDocument, ActiveDocumentPath, stagingPath, progress, token);
     }, cancellationToken: token);
 
     internal async Task OpenInViewerAsync(int page, string zoomArgument, WindowScreen.WindowPlacement? placement)
@@ -115,8 +115,6 @@ internal sealed class DocuWorksSession : IDisposable
                 await DocuWorksViewer.ApplyPlacementAsync(process, path, bounds).ConfigureAwait(false);
         }
     }
-
-    internal Task ReleaseDocumentHandleAsync() => RunAsync(ReleaseDocumentHandle);
 
     private void ReleaseDocumentHandle()
     {

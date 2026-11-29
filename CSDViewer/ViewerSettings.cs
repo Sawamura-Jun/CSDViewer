@@ -7,7 +7,7 @@ namespace CSDViewer;
 public static class ViewerSettings
 {
     public const string ApplicationName = "CSDViewer";
-    public const string ApplicationTitle = ApplicationName + " v1.1.0";
+    public const string ApplicationTitle = ApplicationName + " v1.1.1";
     public const double WindowWidth = 1000;
     public const double WindowHeight = 708;
     public const double MinimumWindowWidth = 600;
@@ -69,7 +69,9 @@ public static class ViewerSettings
     // DocuWorks SDKの XDW_IMAGE_OPTION.nDpi が受け付ける上限。
     internal const int MaximumSdkRenderDpi = 600;
     internal const int DiffDpi = 400;
-    internal const string DiffFileSuffix = "_dif.xdw";
+    internal const string DiffFileMarker = "_dif";
+    internal const string DiffFileExtension = ".xdw";
+    internal const string DiffTimestampFormat = "yyyyMMdd_HHmmss_fff";
     internal const string DiffNoChangeText = "差分はありません";
     internal const string DiffNoChangeFontFamily = "Meiryo";
     internal const double DiffNoChangeFontSizeRatio = 1.0 / 15;
