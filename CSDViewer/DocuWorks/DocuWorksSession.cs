@@ -67,6 +67,9 @@ internal sealed class DocuWorksSession : IDisposable
     internal Task<BitmapSource> RenderDetailAsync(int page, int dpi, CancellationToken cancellationToken) =>
         RunAsync(() => ActiveDocument.RenderPage(page, dpi, cancellationToken), DispatcherPriority.Background, cancellationToken);
 
+    internal Task<BitmapSource> ReadThumbnailAsync(int page, CancellationToken cancellationToken) =>
+        RunAsync(() => ActiveDocument.ReadThumbnail(page, cancellationToken), DispatcherPriority.Background, cancellationToken);
+
     internal Task<DocuWorksSearchResults> SearchAsync(string text, CancellationToken token) =>
         RunAsync(() => ActiveDocument.Search(text, token), cancellationToken: token);
 

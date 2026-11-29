@@ -93,9 +93,10 @@ public partial class MainWindow : Window
         LogInputState("viewer.launch.begin", $"source={source}");
         var placement = WindowScreen.GetPlacement(windowHandle);
         string zoomArgument = DocuWorksViewer.GetZoomArgument(viewport.IsFit, viewport.Scale);
+        int page = SelectedPageNumber;
         await RunDocumentOperationAsync("DocuWorks Viewerを起動しています…", "DocuWorks Viewerで開けませんでした。", async () =>
         {
-            await session.OpenInViewerAsync(currentPage, zoomArgument, placement);
+            await session.OpenInViewerAsync(page, zoomArgument, placement);
             closeWhenReady = true;
         });
     }
@@ -157,6 +158,7 @@ public partial class MainWindow : Window
                     await PrepareStartupDocumentAsync(fullPath, index);
 
                 var document = await session.OpenAsync(fullPath, GetPageRenderTarget());
+                ClearPageThumbnails();
                 currentPage = ViewerSettings.FirstPage;
                 pageCount = document.PageCount;
                 pageRotations.Clear();
@@ -312,6 +314,14 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (e.Key == ViewerSettings.ThumbnailShortcutKey)
+        {
+            e.Handled = true;
+            if (!e.IsRepeat)
+                TogglePageThumbnails();
+            return;
+        }
+
         if (e.Key == ViewerSettings.FitWheelZoomShortcutKey)
         {
             e.Handled = true;
@@ -331,8 +341,8 @@ public partial class MainWindow : Window
             {
                 case ViewerSettings.SyncShortcutKey: spreadController.Toggle(this); break;
                 case ViewerSettings.CloseShortcutKey: spreadController.Close(this); break;
-                case ViewerSettings.RotateRightShortcutKey: spreadController.Rotate(this, 1); break;
-                case ViewerSettings.RotateLeftShortcutKey: spreadController.Rotate(this, -1); break;
+                case ViewerSettings.RotateRightShortcutKey when !IsShowingPageThumbnails: spreadController.Rotate(this, 1); break;
+                case ViewerSettings.RotateLeftShortcutKey when !IsShowingPageThumbnails: spreadController.Rotate(this, -1); break;
             }
             return;
         }
@@ -353,6 +363,9 @@ public partial class MainWindow : Window
                 await UpdateFileNavigationAsync(path, refresh: true);
             return;
         }
+
+        if (IsShowingPageThumbnails && e.Key is (Key.PageUp or Key.PageDown))
+            return;
 
         if (e.Key is not (Key.PageUp or Key.PageDown or ViewerSettings.PreviousPageShortcutKey or ViewerSettings.NextPageShortcutKey))
             return;
@@ -430,6 +443,7 @@ public partial class MainWindow : Window
     private async Task DisplayPageAsync(int page)
     {
         var rendered = await session.RenderPreviewPageAsync(page);
+        HidePageThumbnails();
         currentPage = page;
         ShowPage(rendered, pageRotations.GetValueOrDefault(page), isPageTurn: true);
         UpdatePageNumber();
@@ -501,15 +515,20 @@ public partial class MainWindow : Window
 
     private void PageViewport_PreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (SearchTextBox.IsKeyboardFocusWithin)
-            PageCanvas.Focus();
-
         if (e.ChangedButton == MouseButton.Middle)
         {
             e.Handled = true;
             spreadController.Close(this);
+            return;
         }
-        else if (e.ChangedButton == MouseButton.Left && e.ClickCount == 2)
+
+        if (IsShowingPageThumbnails)
+            return;
+
+        if (SearchTextBox.IsKeyboardFocusWithin)
+            PageCanvas.Focus();
+
+        if (e.ChangedButton == MouseButton.Left && e.ClickCount == 2)
         {
             e.Handled = true;
             if (cropSelection.IsDragging || cropSelection.HitTest(e.GetPosition(PageCanvas), viewport) != CropHit.None)
@@ -712,6 +731,7 @@ public partial class MainWindow : Window
     {
         isBusy = true;
         CancelDetailRender();
+        CancelThumbnailLoad();
         UpdateStatus(message);
         DocumentProgressBar.Visibility = Visibility.Visible;
         DocumentProgressBar.IsIndeterminate = true;
@@ -727,6 +747,8 @@ public partial class MainWindow : Window
 
         if (closeWhenReady)
             Close();
+        else if (IsShowingPageThumbnails)
+            StartThumbnailLoad();
         else
             ScheduleDetailRender();
     }
@@ -783,6 +805,7 @@ public partial class MainWindow : Window
         ClearCropSelection();
         StopPanning();
         CancelDetailRender();
+        ClearPageThumbnails();
         session.Dispose();
         fittedPage = null;
         DocumentPageImage.Source = null;

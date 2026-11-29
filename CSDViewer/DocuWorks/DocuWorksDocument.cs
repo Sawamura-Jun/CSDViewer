@@ -119,6 +119,18 @@ internal sealed partial class DocuWorksDocument : IDisposable
         };
 
         CheckResult(ConvertPageToImageHandle(handle, page, out IntPtr imageHandle, ref options));
+        return DecodeImageHandle(imageHandle, cancellationToken);
+    }
+
+    internal BitmapSource ReadThumbnail(int page, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        CheckResult(GetThumbnailImageHandle(handle, page, out IntPtr imageHandle, IntPtr.Zero));
+        return DecodeImageHandle(imageHandle, cancellationToken);
+    }
+
+    private static BitmapSource DecodeImageHandle(IntPtr imageHandle, CancellationToken cancellationToken)
+    {
         try
         {
             // SDKの描画中にキャンセルされた場合は、画像のコピーやデコードを省略する。
@@ -247,6 +259,9 @@ internal sealed partial class DocuWorksDocument : IDisposable
 
     [DllImport(ApiLibrary, EntryPoint = "XDW_ConvertPageToImageHandle", ExactSpelling = true)]
     private static extern int ConvertPageToImageHandle(DocumentHandle handle, int page, out IntPtr image, ref ImageOptions options);
+
+    [DllImport(ApiLibrary, EntryPoint = "XDW_GetThumbnailImageHandle", ExactSpelling = true)]
+    private static extern int GetThumbnailImageHandle(DocumentHandle handle, int page, out IntPtr image, IntPtr reserved);
 
     [DllImport(ApiLibrary, EntryPoint = "XDW_CreateXdwFromImageFileW", ExactSpelling = true, CharSet = CharSet.Unicode)]
     private static extern int CreateFromImageFile(string imagePath, string documentPath, ref ImageCreationOptions options);

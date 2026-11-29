@@ -87,6 +87,28 @@
                     <ToolTip FontSize="{x:Static local:ViewerSettings.UiFontSize}" Content="DocuWorks Viewerで開く (E)" />
                 </Button.ToolTip>
             </Button>
+            <ToggleButton x:Name="PageThumbnailButton" Click="PageThumbnailButton_Click" IsEnabled="False"
+                          AutomationProperties.Name="サムネイル表示" AutomationProperties.AcceleratorKey="V"
+                          ToolTip="サムネイル表示の切り替え (V)" ToolTipService.ShowOnDisabled="True"
+                          MinWidth="0" MinHeight="0" Height="{x:Static local:ViewerSettings.ToolbarButtonHeight}"
+                          Margin="{x:Static local:ViewerSettings.ToolbarButtonMargin}"
+                          Padding="{x:Static local:ViewerSettings.ToolbarButtonPadding}">
+                <ToggleButton.Resources>
+                    <SolidColorBrush x:Key="ToggleButtonBackgroundChecked"
+                                     Color="{x:Static local:ViewerSettings.ThumbnailButtonCheckedBackground}" />
+                </ToggleButton.Resources>
+                <local:ToolbarIcon Glyph="&#xE8A9;">
+                    <local:ToolbarIcon.Style>
+                        <Style TargetType="{x:Type local:ToolbarIcon}" BasedOn="{StaticResource {x:Type local:ToolbarIcon}}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsChecked, ElementName=PageThumbnailButton}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource ToggleButtonForegroundChecked}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </local:ToolbarIcon.Style>
+                </local:ToolbarIcon>
+            </ToggleButton>
             <Button x:Name="SaveDocumentButton" Click="SaveDocumentButton_Click" IsEnabled="False"
                     AutomationProperties.Name="文書を保存" AutomationProperties.AcceleratorKey="Ctrl+S"
                     ToolTipService.ShowOnDisabled="True"
@@ -348,6 +370,79 @@
                                    StrokeThickness="{x:Static local:ViewerSettings.CropBorderWidth}" />
                     </Canvas>
                 </Canvas>
+                <Grid x:Name="PageThumbnailPanel" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <ListBox x:Name="PageThumbnailList" AutomationProperties.Name="ページのサムネイル一覧"
+                             Background="Transparent" BorderThickness="0" Padding="8" SelectionMode="Single"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             ScrollViewer.CanContentScroll="False" PreviewMouseLeftButtonDown="PageThumbnailList_PreviewMouseLeftButtonDown">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Width" Value="{x:Static local:ViewerSettings.ThumbnailCardWidth}" />
+                                <Setter Property="Margin" Value="4" />
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Page, StringFormat={}{0}ページ}" />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="ThumbnailCard" Padding="8" Background="#242424"
+                                                    BorderBrush="#383838" BorderThickness="1" CornerRadius="6">
+                                                <ContentPresenter />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="ThumbnailCard" Property="BorderBrush" Value="#777777" />
+                                                </Trigger>
+                                                <DataTrigger Binding="{Binding HasSearchHit}" Value="True">
+                                                    <Setter TargetName="ThumbnailCard" Property="Background" Value="#3A2528" />
+                                                </DataTrigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="ThumbnailCard" Property="Background" Value="#183B50" />
+                                                    <Setter TargetName="ThumbnailCard" Property="BorderBrush" Value="#60CDFF" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasSearchHit}" Value="True">
+                                        <Setter Property="AutomationProperties.ItemStatus" Value="検索一致" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <Grid Height="{x:Static local:ViewerSettings.ThumbnailImageHeight}" Background="#1B1B1B">
+                                        <Image Source="{Binding Image}" Stretch="Uniform" />
+                                        <Border x:Name="ThumbnailSearchHitOutline" BorderThickness="2" CornerRadius="3"
+                                                Visibility="Collapsed" IsHitTestVisible="False">
+                                            <Border.BorderBrush>
+                                                <SolidColorBrush Color="{x:Static local:ViewerSettings.ThumbnailSearchHitColor}" />
+                                            </Border.BorderBrush>
+                                        </Border>
+                                    </Grid>
+                                    <TextBlock Text="{Binding Page}" HorizontalAlignment="Center" Margin="0,6,0,0" />
+                                </StackPanel>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding HasSearchHit}" Value="True">
+                                        <Setter TargetName="ThumbnailSearchHitOutline" Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock x:Name="PageThumbnailStatus" Grid.Row="1" Margin="12,2,12,8"
+                               Foreground="#C4C4C4" Visibility="Collapsed" TextTrimming="CharacterEllipsis" />
+                </Grid>
             </Grid>
         </Border>
 

@@ -34,10 +34,11 @@ public partial class MainWindow
     internal void UpdateSyncControls()
     {
         bool canInteract = spreadController.CanInteract(this);
+        PageThumbnailButton.IsEnabled = CanTogglePageThumbnails;
         SaveDocumentButton.IsEnabled = canInteract && documentPath is not null;
         CropSaveDestinationButton.IsEnabled = canInteract;
         SyncButton.IsEnabled = canInteract;
-        RotateLeftButton.IsEnabled = RotateRightButton.IsEnabled = canInteract
+        RotateLeftButton.IsEnabled = RotateRightButton.IsEnabled = canInteract && !IsShowingPageThumbnails
             && (fittedPage is not null || SyncPartner?.fittedPage is not null);
         UpdateSearchControls();
         UpdatePanAvailability();
@@ -63,7 +64,7 @@ public partial class MainWindow
 
     internal void RotatePageLocally(int step)
     {
-        if (fittedPage is null)
+        if (IsShowingPageThumbnails || fittedPage is null)
             return;
 
         StopPanning();

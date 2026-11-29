@@ -33,6 +33,8 @@ internal static class DocuWorksBitmap
             4 => PixelFormats.Indexed4,
             8 => PixelFormats.Indexed8,
             24 => PixelFormats.Bgr24,
+            // サムネイルAPIが返す32ビットDIBの4バイト目はアルファとして扱わない。
+            32 => PixelFormats.Bgr32,
             _ => throw new IOException("ページ画像の形式に対応していません。")
         };
 

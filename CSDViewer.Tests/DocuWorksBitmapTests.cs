@@ -65,6 +65,19 @@ public class DocuWorksBitmapTests
     }
 
     [Fact]
+    public void DecodeIgnoresReservedByteIn32BitThumbnail()
+    {
+        byte[] dib = CreateDib(2, 1, 32, 0, 8);
+        byte[] row = [0, 0, 255, 0, 0, 255, 0, 127];
+        row.CopyTo(dib, 40);
+
+        BitmapSource image = WithDib(dib, DocuWorksBitmap.Decode);
+
+        Assert.Equal(PixelFormats.Bgr32, image.Format);
+        Assert.Equal(new byte[] { 0, 0, 255, 0, 255, 0 }, ReadPixels(image));
+    }
+
+    [Fact]
     public void DecodeRejectsATruncatedPixelBuffer()
     {
         byte[] dib = CreateDib(2, 2, 24, 0, 15);

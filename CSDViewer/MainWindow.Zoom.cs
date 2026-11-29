@@ -11,14 +11,14 @@ public partial class MainWindow
 
     private void FitWheelZoomButton_StateChanged(object sender, RoutedEventArgs e) => UpdateZoomStatus();
 
-    private void CanFitPage(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = spreadController.CanInteract(this)
+    private void CanFitPage(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = !IsShowingPageThumbnails && spreadController.CanInteract(this)
         && (fittedPage is not null || SyncPartner?.fittedPage is not null);
 
     private void FitPage(object sender, ExecutedRoutedEventArgs e) => spreadController.Fit(this);
 
     internal void FitPageLocally(bool resizeWindow = true)
     {
-        if (fittedPage is null)
+        if (IsShowingPageThumbnails || fittedPage is null)
             return;
 
         StopPanning();

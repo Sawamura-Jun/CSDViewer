@@ -25,7 +25,7 @@ public partial class MainWindow
     private void ScheduleDetailRender(bool isInteracting = false)
     {
         CancelDetailRender();
-        if (isBusy || fittedPage is null)
+        if (isBusy || IsShowingPageThumbnails || fittedPage is null)
             return;
 
         // ホイール操作とウィンドウのリサイズ中は、応答性を優先する。

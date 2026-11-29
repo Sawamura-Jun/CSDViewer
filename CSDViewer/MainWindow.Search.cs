@@ -51,9 +51,14 @@ public partial class MainWindow
         }
 
         string text = SearchTextBox.Text.Trim();
+        bool searchingThumbnails = IsShowingPageThumbnails;
+        int startPage = SelectedPageNumber;
         using var cancellation = new CancellationTokenSource();
         searchCancellation = cancellation;
-        PageCanvas.Focus();
+        if (searchingThumbnails)
+            PageThumbnailList.Focus();
+        else
+            PageCanvas.Focus();
         StopPanning();
         string status = string.Empty;
         try
@@ -63,11 +68,18 @@ public partial class MainWindow
             string resultLabel = useTesseract ? "Tesseract検索結果" : "検索結果";
             bool completed = await RunDocumentOperationAsync(progress, failure, async () =>
             {
-                var results = searchResults ??= useTesseract
-                    ? await SearchWithTesseractAsync(text, cancellation)
-                    : await session.SearchAsync(text, cancellation.Token);
-                cancellation.Token.ThrowIfCancellationRequested();
-                int index = results.GetNextIndex(currentPage, selectedSearchHit, step);
+                if (searchResults is null)
+                {
+                    var newResults = useTesseract
+                        ? await SearchWithTesseractAsync(text, cancellation)
+                        : await session.SearchAsync(text, cancellation.Token);
+                    cancellation.Token.ThrowIfCancellationRequested();
+                    searchResults = newResults;
+                    UpdateThumbnailSearchHighlights();
+                }
+
+                var results = searchResults;
+                int index = results.GetNextIndex(startPage, selectedSearchHit, step);
                 if (index < 0)
                 {
                     status = useTesseract ? "Tesseract検索結果 0件。検索文字列が見つかりませんでした。"
@@ -76,17 +88,21 @@ public partial class MainWindow
                 else
                 {
                     DocuWorksSearchHit hit = results.Hits[index];
-                    if (hit.Page != currentPage)
+                    if (searchingThumbnails)
+                        SelectPageThumbnail(hit.Page);
+                    else if (hit.Page != currentPage)
                         await DisplayPageAsync(hit.Page);
 
                     selectedSearchHit = index;
                     Rect bounds = UpdateSearchHighlight();
-                    if (!bounds.IsEmpty && viewport.Reveal(bounds))
-                        ApplyPageTransform();
-
                     status = $"{resultLabel} {index + 1} / {results.Hits.Count}";
-                    if (bounds.IsEmpty)
-                        status += "（このページの文字位置は取得できません）";
+                    if (!searchingThumbnails)
+                    {
+                        if (bounds.IsEmpty)
+                            status += "（このページの文字位置は取得できません）";
+                        else if (viewport.Reveal(bounds))
+                            ApplyPageTransform();
+                    }
                 }
 
                 if (results.UnsearchablePages > 0)
@@ -96,7 +112,8 @@ public partial class MainWindow
             if (completed && !isClosed)
             {
                 UpdateStatus(status);
-                spreadController.ScheduleView(this);
+                if (!searchingThumbnails)
+                    spreadController.ScheduleView(this);
             }
         }
         finally
@@ -133,6 +150,7 @@ public partial class MainWindow
         searchResults = null;
         selectedSearchHit = -1;
         SearchHighlight.Data = null;
+        UpdateThumbnailSearchHighlights();
     }
 
     private Rect UpdateSearchHighlight()

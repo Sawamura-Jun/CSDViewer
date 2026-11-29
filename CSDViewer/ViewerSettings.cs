@@ -24,6 +24,8 @@ public static class ViewerSettings
     public const double ToolbarButtonHeight = 24;
     public const string ToolbarIconFontFamily = "Segoe Fluent Icons";
     public const double ToolbarIconSize = 18;
+    public const double ThumbnailCardWidth = 144;
+    public const double ThumbnailImageHeight = 124;
     public const double SearchBoxWidth = 128;
     public const string OpenDocumentHint = "DocuWorksファイルを開いてください。";
     public const double CropSaveDestinationWindowWidth = 440;
@@ -45,6 +47,8 @@ public static class ViewerSettings
 
     public static Color ToolbarButtonHoverBackground { get; } = Color.FromRgb(61, 61, 61);
     public static Color ToolbarCheckedButtonHoverBackground { get; } = Color.FromRgb(120, 213, 255);
+    public static Color ThumbnailButtonCheckedBackground { get; } = Color.FromRgb(96, 205, 255);
+    public static Color ThumbnailSearchHitColor { get; } = Color.FromRgb(255, 107, 107);
     public static Color SearchHighlightColor { get; } = Color.FromArgb(96, 255, 0, 0);
     public static Thickness MainToolbarMargin { get; } = new(12, 10, 12, 6);
     public static Thickness ToolbarButtonMargin { get; } = new(0, 0, 4, 4);
@@ -93,6 +97,7 @@ public static class ViewerSettings
     internal const Key CloseShortcutKey = Key.C;
     internal const Key DiffShortcutKey = Key.D;
     internal const Key OpenInDocuWorksShortcutKey = Key.E;
+    internal const Key ThumbnailShortcutKey = Key.V;
     internal const Key PreviousPageShortcutKey = Key.D1;
     internal const Key NextPageShortcutKey = Key.D2;
     internal const Key PreviousFileShortcutKey = Key.Q;
