@@ -98,13 +98,23 @@ internal sealed class DocuWorksSession : IDisposable
         DocuWorksDiff.Write(oldDocument ?? newDocument, newDocument, stagingPath, progress, token);
     }, cancellationToken: token);
 
-    internal Task OpenInViewerAsync() => RunAsync(() =>
+    internal async Task OpenInViewerAsync(int page, string zoomArgument, WindowScreen.WindowPlacement? placement)
     {
-        var startInfo = DocuWorksViewer.CreateStartInfo(ActiveDocumentPath);
-        // 元ファイルのハンドルを閉じ、標準ビューアーが複製の確認なしで開けるようにする。
-        ReleaseDocumentHandle();
-        DocuWorksViewer.Start(startInfo);
-    });
+        var (process, path) = await RunAsync(() =>
+        {
+            string path = ActiveDocumentPath;
+            var startInfo = DocuWorksViewer.CreateStartInfo(path, page, zoomArgument);
+            // 元ファイルのハンドルを閉じ、標準ビューアーが複製の確認なしで開けるようにする。
+            ReleaseDocumentHandle();
+            return (DocuWorksViewer.Start(startInfo), path);
+        }).ConfigureAwait(false);
+
+        using (process)
+        {
+            if (placement is { } bounds)
+                await DocuWorksViewer.ApplyPlacementAsync(process, path, bounds).ConfigureAwait(false);
+        }
+    }
 
     internal Task ReleaseDocumentHandleAsync() => RunAsync(ReleaseDocumentHandle);
 

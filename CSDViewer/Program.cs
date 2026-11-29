@@ -80,7 +80,7 @@ internal static class Program
         {
             try
             {
-                DocuWorksViewer.Start(DocuWorksViewer.CreateStartInfo(path));
+                using var process = DocuWorksViewer.Start(DocuWorksViewer.CreateStartInfo(path));
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or Win32Exception or SecurityException)
             {

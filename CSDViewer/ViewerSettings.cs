@@ -56,6 +56,12 @@ public static class ViewerSettings
     internal const int FirstPage = 1;
     // 表示倍率1.0の座標基準と、描画DPIの下限。
     internal const int ReferenceDpi = 120;
+    // 標準ビューアーの100%表示は、実機で1インチあたり75論理ピクセルに相当した。
+    internal const int DocuWorksViewerReferenceDpi = 75;
+    internal const int DocuWorksViewerMinimumZoom = 10;
+    internal const int DocuWorksViewerMaximumZoom = 1600;
+    internal const int DocuWorksViewerWindowPollMilliseconds = 40;
+    internal const int DocuWorksViewerWindowTimeoutMilliseconds = 3000;
     internal const int PageTurnPreviewDpi = 120;
     internal const int PageTurnFitDpi = 240;
     internal const int DetailRenderDelayMilliseconds = 220;

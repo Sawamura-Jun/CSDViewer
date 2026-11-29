@@ -91,9 +91,11 @@ public partial class MainWindow : Window
         }
 
         LogInputState("viewer.launch.begin", $"source={source}");
+        var placement = WindowScreen.GetPlacement(windowHandle);
+        string zoomArgument = DocuWorksViewer.GetZoomArgument(viewport.IsFit, viewport.Scale);
         await RunDocumentOperationAsync("DocuWorks Viewerを起動しています…", "DocuWorks Viewerで開けませんでした。", async () =>
         {
-            await session.OpenInViewerAsync();
+            await session.OpenInViewerAsync(currentPage, zoomArgument, placement);
             closeWhenReady = true;
         });
     }

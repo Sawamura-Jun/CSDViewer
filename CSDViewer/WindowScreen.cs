@@ -10,6 +10,11 @@ internal static class WindowScreen
 {
     private const uint DwmExtendedFrameBounds = 9;
     private const uint NoZOrderOrActivation = 0x0004 | 0x0010;
+    private const uint AsyncWindowPlacement = 0x0004;
+    private const uint ShowNormal = 1;
+    private const uint ShowMaximized = 3;
+    private const uint ShowWithoutActivation = 4;
+    private static readonly nint PerMonitorDpiAwareness = -4;
 
     internal static Rect GetPixelBounds(nint handle) => GetWindowRect(handle, out var bounds) ? bounds.ToRect() : Rect.Empty;
 
@@ -36,6 +41,55 @@ internal static class WindowScreen
 
     internal static void SetPixelBounds(nint handle, Rect bounds) => SetWindowPos(handle, 0,
         (int)bounds.Left, (int)bounds.Top, (int)bounds.Width, (int)bounds.Height, NoZOrderOrActivation);
+
+    internal static WindowPlacement? GetPlacement(nint handle)
+    {
+        var placement = new WindowPlacement { Length = (uint)Marshal.SizeOf<WindowPlacement>() };
+        // モニターの拡大率が異なっても、取得と適用を同じ物理ピクセル単位で行う。
+        nint previousDpiContext = SetThreadDpiAwarenessContext(PerMonitorDpiAwareness);
+        try
+        {
+            if (!GetWindowPlacement(handle, ref placement))
+                return null;
+
+            if (placement.ShowCommand == ShowNormal
+                && (DwmGetWindowAttribute(handle, DwmExtendedFrameBounds, out var bounds, Marshal.SizeOf<NativeRect>()) >= 0
+                    || GetWindowRect(handle, out bounds)))
+            {
+                // スナップ中も現在見えている枠を使い、作業領域を基準とする配置座標へ変換する。
+                Screen screen = Screen.FromHandle(handle);
+                Rect normalBounds = bounds.ToRect();
+                normalBounds.Offset(screen.Bounds.Left - screen.WorkingArea.Left,
+                    screen.Bounds.Top - screen.WorkingArea.Top);
+                placement.NormalPosition = new NativeRect(normalBounds);
+            }
+
+            return placement;
+        }
+        finally
+        {
+            SetThreadDpiAwarenessContext(previousDpiContext);
+        }
+    }
+
+    internal static bool ApplyPlacement(nint handle, WindowPlacement placement)
+    {
+        nint previousDpiContext = SetThreadDpiAwarenessContext(PerMonitorDpiAwareness);
+        try
+        {
+            // 配置をビューアー側のスレッドに渡し、応答待ちで処理を止めない。
+            placement.Flags = AsyncWindowPlacement;
+            if (placement.ShowCommand == ShowNormal)
+                placement.NormalPosition = new NativeRect(GetOuterPixelBounds(handle, placement.NormalPosition.ToRect()));
+            if (placement.ShowCommand != ShowMaximized)
+                placement.ShowCommand = ShowWithoutActivation;
+            return SetWindowPlacement(handle, in placement);
+        }
+        finally
+        {
+            SetThreadDpiAwarenessContext(previousDpiContext);
+        }
+    }
 
     internal static Size GetClientSize(Window window)
     {
@@ -92,6 +146,26 @@ internal static class WindowScreen
 
         internal readonly Rect ToRect() => new(Left, Top, Right - Left, Bottom - Top);
     }
+
+    // Windows SDKの WINDOWPLACEMENT と同じ順序で配置する。POINTは32ビット整数2個。
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct WindowPlacement
+    {
+        internal uint Length, Flags, ShowCommand;
+        internal int MinX, MinY, MaxX, MaxY;
+        internal NativeRect NormalPosition;
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetWindowPlacement(nint handle, ref WindowPlacement placement);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPlacement(nint handle, in WindowPlacement placement);
+
+    [DllImport("user32.dll")]
+    private static extern nint SetThreadDpiAwarenessContext(nint context);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
