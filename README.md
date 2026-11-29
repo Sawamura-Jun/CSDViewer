@@ -1,0 +1,64 @@
+# CSDViewer
+
+CSDViewer は、DocuWorks 文書（`.xdw`）とバインダー（`.xbd`）を閲覧する Windows 11 向けのビューアーです。常駐による起動・拡大縮小等、軽快に動作し図面の取り扱いに特化しています。C# と WPF で実装し、Fluent ダークテーマを採用しています。
+
+## 動作環境
+
+- Windows 11（x64）
+- DocuWorks 9.1 または 10 の x64 版（ライセンス認証版またはボリュームライセンス版）。文書の表示と差分作成に、DocuWorks がインストールする API（`xdwapi.dll`）を使用します。 [DocuWorks 9.1 の API 利用条件](https://www.fujifilm.com/fb/ja/support/software/document-management/docuworks/info/dw91/040)・[DocuWorks 10 の API 利用条件](https://www.fujifilm.com/fb/ja/support/software/document-management/docuworks/info/dw10/001)
+- .NET 10 デスクトップランタイム（x64）。 [.NET 10 のダウンロード](https://dotnet.microsoft.com/ja-jp/download/dotnet/10.0)
+
+## 使い方
+
+1. 配布 ZIP を展開し、展開先の `CSDViewer.exe` を起動します。
+2. DocuWorks ファイルをウィンドウにドラッグ＆ドロップするか、`Ctrl+O` でファイルを選びます。起動時にファイルパスを引数で渡すこともできます。
+3. ウィンドウをすべて閉じても通知領域に常駐します。再表示するには通知領域のアイコンをダブルクリックし、アプリを終了するにはアイコンを右クリックして「終了」を選びます。
+
+ファイルを指定して起動するときに `Ctrl` を押していると、DocuWorks Viewer で開きます。この動作は通知領域のメニューで切り替えられます。
+
+### 主な操作
+
+| 操作 | キー・マウス操作 |
+| --- | --- |
+| 前後のページへ移動 | `Page Up` / `Page Down` または `1` / `2` |
+| 同じフォルダーの前後の文書へ移動 | `Q` / `W`。`F5` でファイル一覧を更新 |
+| 拡大・縮小 | ページ上でマウスホイール。`A` でウィンドウ連動ズームを切り替え |
+| 拡大したページを移動 | 左ドラッグ |
+| 全体表示 | `F` |
+| ウィンドウのサイズを変更 | `Ctrl` を押しながらホイール、またはページ上で右ボタンを押しながらホイール |
+| ページを右・左へ 90 度回転 | `R` / `L` |
+| 新しいウィンドウを開く | `Ctrl+Shift+N` |
+| ウィンドウを閉じる | `C` またはページ表示領域で中クリック。Sync 中は連動する 2 つのウィンドウを閉じる |
+| 元の文書をコピー | 保存ボタンでデスクトップへコピー。`Ctrl+S` で保存先を指定 |
+| 表示中の文書を DocuWorks Viewer で開く | `E` |
+
+### 2 つの文書を比較する
+
+- 同じモニター上で 2 つのウィンドウを開き、`S` を押すと左右に並び、ページ移動、ズーム、回転などが同期します。もう一度 `S` を押すと同期を解除します。
+- 旧版と新版を別々のウィンドウで開き、新版のウィンドウで `D` を押すと、最も近い別ウィンドウの文書を旧版としてページごとに比較します。結果は Windows のピクチャフォルダーに保存され、そのまま表示されます。新版が `図面.xdw` の場合、差分ファイル名は `図面_dif.xdw` です。同名の差分ファイルがある場合は更新されます。
+
+### ページの一部を PNG にする
+
+ページを右ドラッグして範囲を選び、枠内を左クリックすると、400 DPI の PNG を保存してクリップボードにコピーします。`Ctrl+C` でコピーのみ、`Esc` で選択を解除できます。保存先はツールバーの「切り抜きの保存先を設定」で変更できます。
+
+## ビルドとテスト
+
+Windows 11（x64）に .NET 10 SDK をインストールし、リポジトリのルートで実行します。Visual Studio 2026 を使う場合は `CSDViewer/CSDViewer.slnx` を開きます。
+
+```powershell
+dotnet build .\CSDViewer\CSDViewer.slnx
+dotnet test .\CSDViewer\CSDViewer.slnx
+dotnet run --project .\CSDViewer\CSDViewer.csproj
+```
+
+`CSDViewer/` に WPF アプリ本体、`CSDViewer.Tests/` に xUnit テストがあります。実際の文書表示を確認するには、動作環境を満たす PC で `.xdw` または `.xbd` を開いてください。
+
+配布用の x64 ビルドを作るには、次のコマンドを実行します。発行先は `CSDViewer/bin/Release/net10.0-windows/win-x64/publish/` です。配布先の PC には .NET 10 デスクトップランタイム（x64）が必要です。
+
+```powershell
+dotnet publish .\CSDViewer\CSDViewer.csproj -c Release -r win-x64 --self-contained false
+```
+
+## ライセンス
+
+MIT ライセンス。詳細は [LICENSE](LICENSE) を参照してください。
