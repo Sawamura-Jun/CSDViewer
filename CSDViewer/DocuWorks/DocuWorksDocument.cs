@@ -9,7 +9,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace CSDViewer.DocuWorks;
 
-internal sealed class DocuWorksDocument : IDisposable
+internal sealed partial class DocuWorksDocument : IDisposable
 {
     private const string ApiLibrary = "xdwapi.dll";
     private const int ViewerPathInformation = 12; // SDKの XDW_GI_DWVIEWERPATH
@@ -20,6 +20,7 @@ internal sealed class DocuWorksDocument : IDisposable
     private const int FitImageSize = 1; // SDKの XDW_CREATE_FIT
     private const int LosslessImageCompression = 1; // SDKの XDW_COMPRESS_LOSSLESS
     private const double HundredthsOfMillimeterPerInch = 2540;
+    private const double ReferencePixelsPerSdkUnit = ViewerSettings.ReferenceDpi / HundredthsOfMillimeterPerInch;
 
     private readonly DocumentHandle handle;
 
@@ -104,8 +105,7 @@ internal sealed class DocuWorksDocument : IDisposable
             throw new IOException("ページの寸法を取得できませんでした。");
 
         // SDKで取得した0.01 mm単位の寸法を、描画DPIに依存しない基準座標に換算する。
-        double pixelsPerSdkUnit = ViewerSettings.ReferenceDpi / HundredthsOfMillimeterPerInch;
-        return new Size(info.Width * pixelsPerSdkUnit, info.Height * pixelsPerSdkUnit);
+        return new Size(info.Width * ReferencePixelsPerSdkUnit, info.Height * ReferencePixelsPerSdkUnit);
     }
 
     internal BitmapSource RenderPage(int page, int dpi, CancellationToken cancellationToken = default)

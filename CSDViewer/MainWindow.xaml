@@ -32,6 +32,22 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
+        <GeometryGroup x:Key="SearchMagnifierGeometry">
+            <EllipseGeometry Center="11,11" RadiusX="8" RadiusY="8" />
+            <LineGeometry StartPoint="16.7,16.7" EndPoint="22,22" />
+        </GeometryGroup>
+        <Style x:Key="SearchIconPathStyle" TargetType="Path">
+            <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+            <Setter Property="StrokeThickness" Value="1.8" />
+            <Setter Property="StrokeStartLineCap" Value="Round" />
+            <Setter Property="StrokeEndLineCap" Value="Round" />
+            <Setter Property="StrokeLineJoin" Value="Round" />
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Stroke" Value="{DynamicResource ButtonForegroundDisabled}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
     </Window.Resources>
     <Window.CommandBindings>
         <CommandBinding Command="ApplicationCommands.Open" CanExecute="CanOpenDocument" Executed="OpenDocument" />
@@ -249,6 +265,60 @@
                              Content="切り抜きの保存先を設定。右ドラッグで選択し、枠内をクリックしてPNGを保存・コピーします (Ctrl+C でコピー、Esc で解除)。" />
                 </Button.ToolTip>
             </Button>
+            <StackPanel Orientation="Horizontal">
+                <Grid>
+                    <TextBox x:Name="SearchTextBox" IsEnabled="False" AutomationProperties.Name="検索文字列"
+                             Width="{x:Static local:ViewerSettings.SearchBoxWidth}" MinWidth="0" MinHeight="0"
+                             Height="{x:Static local:ViewerSettings.ToolbarButtonHeight}"
+                             Margin="{x:Static local:ViewerSettings.ToolbarButtonMargin}"
+                             VerticalContentAlignment="Center" Padding="6,0" />
+                    <TextBlock Text="文書を検索" IsHitTestVisible="False" Foreground="#A0A0A0"
+                               VerticalAlignment="Center" Margin="7,0,0,4">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding Text, ElementName=SearchTextBox}" Value="" />
+                                            <Condition Binding="{Binding IsKeyboardFocusWithin, ElementName=SearchTextBox}" Value="False" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+                <Button x:Name="SearchPreviousButton" Click="SearchPreviousButton_Click" IsEnabled="False"
+                        AutomationProperties.Name="前を検索" AutomationProperties.AcceleratorKey="B"
+                        ToolTip="前を検索 (B) ／ Tesseractで前を検索 (Ctrl+B または Ctrl+クリック)" ToolTipService.ShowOnDisabled="True"
+                        MinWidth="0" MinHeight="0" Height="{x:Static local:ViewerSettings.ToolbarButtonHeight}"
+                        Margin="{x:Static local:ViewerSettings.ToolbarButtonMargin}"
+                        Padding="{x:Static local:ViewerSettings.ToolbarButtonPadding}">
+                    <Viewbox Width="{x:Static local:ViewerSettings.ToolbarIconSize}" Height="{x:Static local:ViewerSettings.ToolbarIconSize}"
+                             IsHitTestVisible="False">
+                        <Canvas Width="24" Height="24">
+                            <Path Style="{StaticResource SearchIconPathStyle}" Data="{StaticResource SearchMagnifierGeometry}" />
+                            <Path Style="{StaticResource SearchIconPathStyle}" Data="M 15,11 L 7,11 M 10.5,7.5 L 7,11 10.5,14.5" />
+                        </Canvas>
+                    </Viewbox>
+                </Button>
+                <Button x:Name="SearchNextButton" Click="SearchNextButton_Click" IsEnabled="False"
+                        AutomationProperties.Name="次を検索" AutomationProperties.AcceleratorKey="N"
+                        ToolTip="次を検索 (N) ／ Tesseractで次を検索 (Ctrl+N または Ctrl+クリック)" ToolTipService.ShowOnDisabled="True"
+                        MinWidth="0" MinHeight="0" Height="{x:Static local:ViewerSettings.ToolbarButtonHeight}"
+                        Margin="{x:Static local:ViewerSettings.ToolbarButtonMargin}"
+                        Padding="{x:Static local:ViewerSettings.ToolbarButtonPadding}">
+                    <Viewbox Width="{x:Static local:ViewerSettings.ToolbarIconSize}" Height="{x:Static local:ViewerSettings.ToolbarIconSize}"
+                             IsHitTestVisible="False">
+                        <Canvas Width="24" Height="24">
+                            <Path Style="{StaticResource SearchIconPathStyle}" Data="{StaticResource SearchMagnifierGeometry}" />
+                            <Path Style="{StaticResource SearchIconPathStyle}" Data="M 7,11 L 15,11 M 11.5,7.5 L 15,11 11.5,14.5" />
+                        </Canvas>
+                    </Viewbox>
+                </Button>
+            </StackPanel>
         </WrapPanel>
 
         <Border Grid.Row="1" Background="#141414" BorderBrush="#383838" BorderThickness="0,1"
@@ -267,6 +337,12 @@
                             <MatrixTransform x:Name="PageTransform" />
                         </Image.RenderTransform>
                     </Image>
+                    <Path x:Name="SearchHighlight" IsHitTestVisible="False"
+                          RenderTransform="{Binding RenderTransform, ElementName=DocumentPageImage}">
+                        <Path.Fill>
+                            <SolidColorBrush Color="{x:Static local:ViewerSettings.SearchHighlightColor}" />
+                        </Path.Fill>
+                    </Path>
                     <Canvas x:Name="CropSelectionOverlay" IsHitTestVisible="False" Visibility="Collapsed">
                         <Rectangle x:Name="CropRubberBand" Stroke="#60CDFF" Fill="#2060CDFF" StrokeDashArray="4,2"
                                    StrokeThickness="{x:Static local:ViewerSettings.CropBorderWidth}" />

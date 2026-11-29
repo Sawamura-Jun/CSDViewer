@@ -137,6 +137,18 @@ internal sealed class PageViewport
         return Offset != previousOffset;
     }
 
+    internal bool Reveal(Rect pageBounds)
+    {
+        if (!CanPan)
+            return false;
+
+        Rect bounds = GetViewBounds(pageBounds);
+        if (new Rect(viewportSize).Contains(bounds))
+            return false;
+
+        return Pan(ViewCenter - new Point(bounds.Left + bounds.Width / 2, bounds.Top + bounds.Height / 2));
+    }
+
     internal void Fit()
     {
         IsFit = true;

@@ -39,6 +39,7 @@ public partial class MainWindow
         SyncButton.IsEnabled = canInteract;
         RotateLeftButton.IsEnabled = RotateRightButton.IsEnabled = canInteract
             && (fittedPage is not null || SyncPartner?.fittedPage is not null);
+        UpdateSearchControls();
         UpdatePanAvailability();
         CommandManager.InvalidateRequerySuggested();
     }

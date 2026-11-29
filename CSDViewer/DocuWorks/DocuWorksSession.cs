@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using CSDViewer.Ocr;
 
 namespace CSDViewer.DocuWorks;
 
@@ -65,6 +66,20 @@ internal sealed class DocuWorksSession : IDisposable
 
     internal Task<BitmapSource> RenderDetailAsync(int page, int dpi, CancellationToken cancellationToken) =>
         RunAsync(() => ActiveDocument.RenderPage(page, dpi, cancellationToken), DispatcherPriority.Background, cancellationToken);
+
+    internal Task<DocuWorksSearchResults> SearchAsync(string text, CancellationToken token) =>
+        RunAsync(() => ActiveDocument.Search(text, token), cancellationToken: token);
+
+    internal Task<DocuWorksOcrIndex> RecognizePagesAsync(int pageCount, CancellationToken token, IProgress<int> preparedPages) =>
+        DocuWorksOcr.RecognizePagesAsync(pageCount, RenderOcrPageAsync, token, preparedPages);
+
+    private Task<RenderedPage> RenderOcrPageAsync(int page, CancellationToken token) => RunAsync(() =>
+    {
+        var activeDocument = ActiveDocument;
+        Size referenceSize = activeDocument.GetPageReferenceSize(page);
+        const int dpi = OcrSearchSettings.RasterDpi;
+        return new RenderedPage(activeDocument.RenderPage(page, dpi, token), referenceSize, dpi);
+    }, cancellationToken: token);
 
     internal Task<PageCropPng> RenderCropAsync(int page, Size referenceSize, Rect selection, int rotation,
         CancellationToken token) => RunAsync(() =>

@@ -7,7 +7,7 @@ namespace CSDViewer;
 public static class ViewerSettings
 {
     public const string ApplicationName = "CSDViewer";
-    public const string ApplicationTitle = ApplicationName + " v1.0.0";
+    public const string ApplicationTitle = ApplicationName + " v1.1.0";
     public const double WindowWidth = 1000;
     public const double WindowHeight = 708;
     public const double MinimumWindowWidth = 600;
@@ -24,6 +24,7 @@ public static class ViewerSettings
     public const double ToolbarButtonHeight = 24;
     public const string ToolbarIconFontFamily = "Segoe Fluent Icons";
     public const double ToolbarIconSize = 18;
+    public const double SearchBoxWidth = 128;
     public const string OpenDocumentHint = "DocuWorksファイルを開いてください。";
     public const double CropSaveDestinationWindowWidth = 440;
     public const double CropBorderWidth = 2;
@@ -44,6 +45,7 @@ public static class ViewerSettings
 
     public static Color ToolbarButtonHoverBackground { get; } = Color.FromRgb(61, 61, 61);
     public static Color ToolbarCheckedButtonHoverBackground { get; } = Color.FromRgb(120, 213, 255);
+    public static Color SearchHighlightColor { get; } = Color.FromArgb(96, 255, 0, 0);
     public static Thickness MainToolbarMargin { get; } = new(12, 10, 12, 6);
     public static Thickness ToolbarButtonMargin { get; } = new(0, 0, 4, 4);
     public static Thickness ToolbarButtonPadding { get; } = new(10, 1, 10, 1);
@@ -87,6 +89,8 @@ public static class ViewerSettings
     internal const Key NextPageShortcutKey = Key.D2;
     internal const Key PreviousFileShortcutKey = Key.Q;
     internal const Key NextFileShortcutKey = Key.W;
+    internal const Key PreviousSearchShortcutKey = Key.B;
+    internal const Key NextSearchShortcutKey = Key.N;
     internal const Key RefreshFileListShortcutKey = Key.F5;
     internal const int DirectoryEnumerationBufferSize = 16 * 1024;
     // DPI変換による表示領域の丸めを許容する幅（DIP）。

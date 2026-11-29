@@ -44,6 +44,7 @@ public partial class MainWindow : Window
         detailTimer.Tick += DetailTimer_Tick;
         AttachStartupDiagnostics();
         InitializeComponent();
+        SearchTextBox.TextChanged += SearchTextBox_TextChanged;
         InitializeCropOverlay();
         FitWheelZoomButton.IsChecked = (Application.Current as App)?.LastClosedFitWheelZoomEnabled ?? false;
         FitWheelZoomButton.Checked += FitWheelZoomButton_StateChanged;
@@ -157,6 +158,8 @@ public partial class MainWindow : Window
                 currentPage = ViewerSettings.FirstPage;
                 pageCount = document.PageCount;
                 pageRotations.Clear();
+                ocrIndex = null;
+                ClearSearchResults();
                 ShowPage(document.FirstPage);
                 EmptyDocumentText.Visibility = Visibility.Collapsed;
                 documentPath = fullPath;
@@ -205,6 +208,30 @@ public partial class MainWindow : Window
 
     private async void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        ModifierKeys modifiers = Keyboard.Modifiers;
+        bool inSearchBox = SearchTextBox.IsKeyboardFocusWithin;
+        if ((modifiers == ModifierKeys.Control || (modifiers == ModifierKeys.None && !inSearchBox))
+            && (e.Key is ViewerSettings.PreviousSearchShortcutKey or ViewerSettings.NextSearchShortcutKey))
+        {
+            e.Handled = true;
+            if (!e.IsRepeat)
+                await SearchAsync(e.Key == ViewerSettings.PreviousSearchShortcutKey ? -1 : 1,
+                    modifiers == ModifierKeys.Control);
+            return;
+        }
+
+        if (inSearchBox)
+        {
+            // 変換中のEnterと文字キーは、IMEと検索欄に処理を任せる。
+            if (e.Key == Key.Enter && (modifiers is ModifierKeys.None or ModifierKeys.Control) && CanSearch)
+            {
+                e.Handled = true;
+                if (!e.IsRepeat)
+                    await SearchAsync(1, modifiers == ModifierKeys.Control);
+            }
+            return;
+        }
+
         if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == ViewerSettings.CopyCropShortcutKey
             && cropSelection.HasSelection)
         {
@@ -394,13 +421,16 @@ public partial class MainWindow : Window
         if (!CanGoToPage(page))
             return;
 
-        await RunDocumentOperationAsync($"{page}ページ目を描画しています…", "ページを表示できませんでした。", async () =>
-        {
-            int rotation = pageRotations.GetValueOrDefault(page);
-            ShowPage(await session.RenderPreviewPageAsync(page), rotation, isPageTurn: true);
-            currentPage = page;
-            UpdatePageNumber();
-        });
+        await RunDocumentOperationAsync($"{page}ページ目を描画しています…", "ページを表示できませんでした。",
+            () => DisplayPageAsync(page));
+    }
+
+    private async Task DisplayPageAsync(int page)
+    {
+        var rendered = await session.RenderPreviewPageAsync(page);
+        currentPage = page;
+        ShowPage(rendered, pageRotations.GetValueOrDefault(page), isPageTurn: true);
+        UpdatePageNumber();
     }
 
     private void ShowPage(RenderedPage page, int rotation = 0, bool isPageTurn = false)
@@ -418,6 +448,7 @@ public partial class MainWindow : Window
             ResizeWindowForPageOrientation(previousPageSize, viewport.DisplayPageSize);
 
         ApplyPageTransform();
+        UpdateSearchHighlight();
         UpdateZoomStatus();
         UpdateSettledBitmapScaling();
         UpdatePanCursor();
@@ -468,6 +499,9 @@ public partial class MainWindow : Window
 
     private void PageViewport_PreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
+        if (SearchTextBox.IsKeyboardFocusWithin)
+            PageCanvas.Focus();
+
         if (e.ChangedButton == MouseButton.Middle)
         {
             e.Handled = true;
@@ -699,7 +733,7 @@ public partial class MainWindow : Window
         error is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException;
 
     private static bool IsDocumentOperationError(Exception error) =>
-        error is IOException or UnauthorizedAccessException or FileFormatException
+        error is IOException or InvalidDataException or UnauthorizedAccessException or FileFormatException
             or OutOfMemoryException or Win32Exception or System.Security.SecurityException;
 
     private void UpdatePageNumber()
@@ -732,6 +766,7 @@ public partial class MainWindow : Window
             diffCancellation?.Cancel();
             saveCancellation?.Cancel();
             cropCancellation?.Cancel();
+            searchCancellation?.Cancel();
             e.Cancel = true;
         }
     }
