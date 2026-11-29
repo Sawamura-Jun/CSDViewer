@@ -15,6 +15,8 @@ public class DocuWorksBitmapTests
     public void DecodePreservesRowsAndColors(int dibHeight)
     {
         byte[] dib = CreateDib(2, dibHeight, 24, 0, 16);
+        BinaryPrimitives.WriteInt32LittleEndian(dib.AsSpan(24), 5000);
+        BinaryPrimitives.WriteInt32LittleEndian(dib.AsSpan(28), 10000);
         byte[] topRow = [0, 0, 255, 0, 255, 0, 0, 0];
         byte[] bottomRow = [255, 0, 0, 255, 255, 255, 0, 0];
 
@@ -25,25 +27,37 @@ public class DocuWorksBitmapTests
         bottomRow.CopyTo(dib, bottomRowOffset);
 
         BitmapSource image = WithDib(dib, DocuWorksBitmap.Decode);
+        // 呼び出し元がDIBを解放・再利用しても、生成した画像の画素は変わらない。
+        Array.Clear(dib);
         byte[] pixels = ReadPixels(image);
 
         Assert.True(image.IsFrozen);
         Assert.Equal(2, image.PixelWidth);
         Assert.Equal(2, image.PixelHeight);
+        Assert.Equal(127, image.DpiX, 4);
+        Assert.Equal(254, image.DpiY, 4);
         Assert.Equal(new byte[] { 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255 }, pixels);
     }
 
     [Theory]
+    [InlineData(1, 0)]
+    [InlineData(4, 2)]
     [InlineData(4, 16)]
     [InlineData(4, 0)]
+    [InlineData(8, 2)]
     [InlineData(8, 256)]
     [InlineData(8, 0)]
     public void DecodeUsesTheDibPalette(int bitsPerPixel, int colorCount)
     {
-        int paletteSize = (1 << bitsPerPixel) * 4;
+        int paletteSize = (colorCount == 0 ? 1 << bitsPerPixel : colorCount) * 4;
         byte[] dib = CreateDib(1, 1, bitsPerPixel, colorCount, paletteSize + 4);
         dib[46] = 255;
-        dib[40 + paletteSize] = bitsPerPixel == 4 ? (byte)0x10 : (byte)0x01;
+        dib[40 + paletteSize] = bitsPerPixel switch
+        {
+            1 => 0x80,
+            4 => 0x10,
+            _ => 0x01
+        };
 
         BitmapSource image = WithDib(dib, DocuWorksBitmap.Decode);
 

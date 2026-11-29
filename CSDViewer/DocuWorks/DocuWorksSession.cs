@@ -55,8 +55,13 @@ internal sealed class DocuWorksSession : IDisposable
         }
     });
 
-    internal Task<RenderedPage> RenderFittedPageAsync(int page, PageRenderTarget target) =>
-        RunAsync(() => RenderFittedPage(ActiveDocument, page, target));
+    internal Task<RenderedPage> RenderPreviewPageAsync(int page) => RunAsync(() =>
+    {
+        var activeDocument = ActiveDocument;
+        Size referenceSize = activeDocument.GetPageReferenceSize(page);
+        const int dpi = ViewerSettings.PageTurnPreviewDpi;
+        return new RenderedPage(activeDocument.RenderPage(page, dpi), referenceSize, dpi);
+    });
 
     internal Task<BitmapSource> RenderDetailAsync(int page, int dpi, CancellationToken cancellationToken) =>
         RunAsync(() => ActiveDocument.RenderPage(page, dpi, cancellationToken), DispatcherPriority.Background, cancellationToken);

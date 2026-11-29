@@ -372,24 +372,23 @@ public partial class MainWindow : Window
         await RunDocumentOperationAsync($"{page}ページ目を描画しています…", "ページを表示できませんでした。", async () =>
         {
             int rotation = pageRotations.GetValueOrDefault(page);
-            var target = GetPageRenderTarget();
-            target = target with { ViewportSize = PageViewport.GetDisplaySize(target.ViewportSize, rotation) };
-            ShowPage(await session.RenderFittedPageAsync(page, target), rotation, resizeForOrientationChange: true);
+            ShowPage(await session.RenderPreviewPageAsync(page), rotation, isPageTurn: true);
             currentPage = page;
             UpdatePageNumber();
         });
     }
 
-    private void ShowPage(RenderedPage page, int rotation = 0, bool resizeForOrientationChange = false)
+    private void ShowPage(RenderedPage page, int rotation = 0, bool isPageTurn = false)
     {
         Size previousPageSize = viewport.DisplayPageSize;
         fittedPage = page;
         displayedDpi = page.Dpi;
+        usePageTurnFitDpi = isPageTurn;
         DocumentPageImage.Source = page.Image;
         DocumentPageImage.Width = page.ReferenceSize.Width;
         DocumentPageImage.Height = page.ReferenceSize.Height;
         viewport.SetPageSize(page.ReferenceSize, rotation);
-        if (resizeForOrientationChange)
+        if (isPageTurn)
             ResizeWindowForPageOrientation(previousPageSize, viewport.DisplayPageSize);
 
         ApplyPageTransform();

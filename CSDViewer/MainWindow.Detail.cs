@@ -14,6 +14,7 @@ public partial class MainWindow
     private CancellationTokenSource? detailRequest;
     private RenderedPage? fittedPage;
     private int displayedDpi;
+    private bool usePageTurnFitDpi;
 
     private PageRenderTarget GetPageRenderTarget()
     {
@@ -53,6 +54,9 @@ public partial class MainWindow
             return;
 
         int dpi = GetPageRenderTarget().SelectDpi(viewport.Scale);
+        // ページめくり後の全体表示は240 DPIとし、拡大中は必要に応じて解像度を上げる。
+        if (usePageTurnFitDpi)
+            dpi = viewport.IsFit ? ViewerSettings.PageTurnFitDpi : Math.Max(ViewerSettings.PageTurnFitDpi, dpi);
 
         // 縮小後も現在の表示に合うDPIを選ぶ。全体表示の画像は同じDPIのときに再利用する。
         BitmapSource? cachedImage = dpi == fit.Dpi ? fit.Image

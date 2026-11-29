@@ -44,6 +44,8 @@ public static class ViewerSettings
     internal const int FirstPage = 1;
     // 表示倍率1.0の座標基準と、描画DPIの下限。
     internal const int ReferenceDpi = 120;
+    internal const int PageTurnPreviewDpi = 120;
+    internal const int PageTurnFitDpi = 240;
     internal const int DetailRenderDelayMilliseconds = 220;
     internal const int DetailDpiStep = 60;
     // DocuWorks SDKの XDW_IMAGE_OPTION.nDpi が受け付ける上限。
