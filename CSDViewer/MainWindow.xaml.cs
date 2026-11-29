@@ -204,6 +204,14 @@ public partial class MainWindow : Window
 
     private async void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == ViewerSettings.SaveShortcutKey)
+        {
+            e.Handled = true;
+            if (!e.IsRepeat)
+                await SaveCurrentFileAsync(chooseDestination: true);
+            return;
+        }
+
         if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == ViewerSettings.NewWindowShortcutKey)
         {
             e.Handled = true;
@@ -645,6 +653,7 @@ public partial class MainWindow : Window
         {
             closeWhenReady = true;
             diffCancellation?.Cancel();
+            saveCancellation?.Cancel();
             e.Cancel = true;
         }
     }

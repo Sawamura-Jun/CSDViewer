@@ -71,15 +71,16 @@
                     <ToolTip FontSize="{x:Static local:ViewerSettings.UiFontSize}" Content="DocuWorks Viewerで開く (E)" />
                 </Button.ToolTip>
             </Button>
-            <Button x:Name="CreateDiffButton" Command="{x:Static local:MainWindow.CreateDiffCommand}"
-                    Content="差分" AutomationProperties.Name="差分ファイルを作成" AutomationProperties.AcceleratorKey="D"
+            <Button x:Name="SaveDocumentButton" Click="SaveDocumentButton_Click" IsEnabled="False"
+                    AutomationProperties.Name="文書を保存" AutomationProperties.AcceleratorKey="Ctrl+S"
                     ToolTipService.ShowOnDisabled="True"
                     MinWidth="0" MinHeight="0" Height="{x:Static local:ViewerSettings.ToolbarButtonHeight}"
                     Margin="{x:Static local:ViewerSettings.ToolbarButtonMargin}"
                     Padding="{x:Static local:ViewerSettings.ToolbarButtonPadding}">
+                <local:ToolbarIcon Glyph="&#xE74E;" />
                 <Button.ToolTip>
                     <ToolTip FontSize="{x:Static local:ViewerSettings.UiFontSize}"
-                             Content="近くの別ウィンドウの文書を旧版として差分ファイルを作成 (D)" />
+                             Content="元の文書をデスクトップへコピーします。Ctrl＋クリックまたは Ctrl+S で保存先を選べます。" />
                 </Button.ToolTip>
             </Button>
             <Button x:Name="OpenDocumentButton" Command="ApplicationCommands.Open"
@@ -103,17 +104,30 @@
                     <ToolTip FontSize="{x:Static local:ViewerSettings.UiFontSize}" Content="新しいウィンドウを開く (Ctrl+Shift+N)" />
                 </Button.ToolTip>
             </Button>
-            <ToggleButton x:Name="SyncButton" Content="Sync" Click="SyncButton_Click"
+            <ToggleButton x:Name="SyncButton" Click="SyncButton_Click"
                           AutomationProperties.Name="左右のウィンドウを同期" AutomationProperties.AcceleratorKey="S"
                           ToolTipService.ShowOnDisabled="True"
                           MinWidth="0" MinHeight="0" Height="{x:Static local:ViewerSettings.ToolbarButtonHeight}"
                           Margin="{x:Static local:ViewerSettings.ToolbarButtonMargin}"
                           Padding="{x:Static local:ViewerSettings.ToolbarButtonPadding}">
+                <local:ToolbarIcon Glyph="&#xE895;" />
                 <ToggleButton.ToolTip>
                     <ToolTip FontSize="{x:Static local:ViewerSettings.UiFontSize}"
                              Content="同じモニターに2つのウィンドウを並べて操作を同期します。もう一度押すと解除します (S)。" />
                 </ToggleButton.ToolTip>
             </ToggleButton>
+            <Button x:Name="CreateDiffButton" Command="{x:Static local:MainWindow.CreateDiffCommand}"
+                    AutomationProperties.Name="差分ファイルを作成" AutomationProperties.AcceleratorKey="D"
+                    ToolTipService.ShowOnDisabled="True"
+                    MinWidth="0" MinHeight="0" Height="{x:Static local:ViewerSettings.ToolbarButtonHeight}"
+                    Margin="{x:Static local:ViewerSettings.ToolbarButtonMargin}"
+                    Padding="{x:Static local:ViewerSettings.ToolbarButtonPadding}">
+                <local:ToolbarIcon Glyph="&#xE89A;" />
+                <Button.ToolTip>
+                    <ToolTip FontSize="{x:Static local:ViewerSettings.UiFontSize}"
+                             Content="近くの別ウィンドウの文書を旧版として差分ファイルを作成 (D)" />
+                </Button.ToolTip>
+            </Button>
             <StackPanel Orientation="Horizontal">
                 <Button x:Name="FitPageButton" Command="{x:Static local:MainWindow.FitPageCommand}"
                         AutomationProperties.Name="全体表示" AutomationProperties.AcceleratorKey="F"

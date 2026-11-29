@@ -41,6 +41,7 @@ public static class ViewerSettings
     public static Thickness StatusBarMargin { get; } = new(14, 6, 14, 12);
 
     internal const string DocumentFilter = "DocuWorksファイル (*.xdw;*.xbd)|*.xdw;*.xbd";
+    internal const int DesktopSaveBufferSize = 128 * 1024;
     internal const int FirstPage = 1;
     // 表示倍率1.0の座標基準と、描画DPIの下限。
     internal const int ReferenceDpi = 120;
@@ -65,6 +66,7 @@ public static class ViewerSettings
     internal const Key FitShortcutKey = Key.F;
     internal const Key FitWheelZoomShortcutKey = Key.A;
     internal const Key SyncShortcutKey = Key.S;
+    internal const Key SaveShortcutKey = Key.S;
     internal const Key NewWindowShortcutKey = Key.N;
     internal const Key RotateRightShortcutKey = Key.R;
     internal const Key RotateLeftShortcutKey = Key.L;

@@ -34,6 +34,7 @@ public partial class MainWindow
     internal void UpdateSyncControls()
     {
         bool canInteract = spreadController.CanInteract(this);
+        SaveDocumentButton.IsEnabled = canInteract && documentPath is not null;
         SyncButton.IsEnabled = canInteract;
         RotateLeftButton.IsEnabled = RotateRightButton.IsEnabled = canInteract
             && (fittedPage is not null || SyncPartner?.fittedPage is not null);
