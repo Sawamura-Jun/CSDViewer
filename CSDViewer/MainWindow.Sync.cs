@@ -35,6 +35,7 @@ public partial class MainWindow
     {
         bool canInteract = spreadController.CanInteract(this);
         SaveDocumentButton.IsEnabled = canInteract && documentPath is not null;
+        CropSaveDestinationButton.IsEnabled = canInteract;
         SyncButton.IsEnabled = canInteract;
         RotateLeftButton.IsEnabled = RotateRightButton.IsEnabled = canInteract
             && (fittedPage is not null || SyncPartner?.fittedPage is not null);
@@ -49,6 +50,7 @@ public partial class MainWindow
     {
         double previousScale = viewport.Scale;
         bool wasFit = viewport.IsFit;
+        CancelCropDrag();
         if (!viewport.ApplySyncState(state))
             return;
 
@@ -64,6 +66,7 @@ public partial class MainWindow
             return;
 
         StopPanning();
+        ClearCropSelection();
         Size previousSize = viewport.DisplayPageSize;
         viewport.SetRotation(viewport.Rotation + step);
         // ページを行き来しても現在の文書の回転を保持する。

@@ -7,7 +7,7 @@ namespace CSDViewer;
 public static class ViewerSettings
 {
     public const string ApplicationName = "CSDViewer";
-    public const string ApplicationTitle = ApplicationName + " v0.1.0";
+    public const string ApplicationTitle = ApplicationName + " v1.0.0";
     public const double WindowWidth = 1000;
     public const double WindowHeight = 708;
     public const double MinimumWindowWidth = 600;
@@ -25,6 +25,15 @@ public static class ViewerSettings
     public const string ToolbarIconFontFamily = "Segoe Fluent Icons";
     public const double ToolbarIconSize = 18;
     public const string OpenDocumentHint = "DocuWorksファイルを開いてください。";
+    public const double CropSaveDestinationWindowWidth = 440;
+    public const double CropBorderWidth = 2;
+    internal const double CropHandleSize = 9;
+    internal const double CropEdgeGrabWidth = 10;
+    internal const double CropDragStartDistance = 3;
+    internal const double CropMinimumViewSize = 2;
+    internal const int CropDpi = 400;
+    internal const string CropExtension = ".png";
+    internal const string CropTimestampFormat = "yyyyMMdd_HHmmss_fff";
 
     internal const string TrayIconResourceName = "CSDViewer.Assets.CSDViewer.ico";
     internal const string TrayMenuFontFamily = "Segoe UI";
@@ -67,6 +76,7 @@ public static class ViewerSettings
     internal const Key FitWheelZoomShortcutKey = Key.A;
     internal const Key SyncShortcutKey = Key.S;
     internal const Key SaveShortcutKey = Key.S;
+    internal const Key CopyCropShortcutKey = Key.C;
     internal const Key NewWindowShortcutKey = Key.N;
     internal const Key RotateRightShortcutKey = Key.R;
     internal const Key RotateLeftShortcutKey = Key.L;

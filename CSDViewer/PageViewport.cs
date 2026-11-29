@@ -18,6 +18,12 @@ internal sealed class PageViewport
     private bool CanTransform => pageSize.Width > 0 && pageSize.Height > 0
         && viewportSize.Width > 0 && viewportSize.Height > 0;
 
+    internal Rect PageBounds => new(pageSize);
+    internal Rect VisiblePageBounds => CanTransform
+        ? Rect.Intersect(GetViewBounds(PageBounds), new Rect(viewportSize)) : Rect.Empty;
+
+    internal Rect GetViewBounds(Rect bounds) => Rect.Transform(bounds, PageToView);
+
     private double FitScale => CalculateFitScale(DisplayPageSize, viewportSize);
 
     // 回転後のページを正の座標へ移す。

@@ -66,6 +66,14 @@ internal sealed class DocuWorksSession : IDisposable
     internal Task<BitmapSource> RenderDetailAsync(int page, int dpi, CancellationToken cancellationToken) =>
         RunAsync(() => ActiveDocument.RenderPage(page, dpi, cancellationToken), DispatcherPriority.Background, cancellationToken);
 
+    internal Task<PageCropPng> RenderCropAsync(int page, Size referenceSize, Rect selection, int rotation,
+        CancellationToken token) => RunAsync(() =>
+    {
+        BitmapSource image = ActiveDocument.RenderPage(page, ViewerSettings.CropDpi, token);
+        token.ThrowIfCancellationRequested();
+        return PageCropPng.Encode(image, referenceSize, selection, rotation);
+    }, cancellationToken: token);
+
     internal Task WriteDiffAsync(string oldPath, string stagingPath, IProgress<(int Completed, int Total)> progress,
         CancellationToken token) => RunAsync(() =>
     {

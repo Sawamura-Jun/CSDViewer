@@ -238,6 +238,17 @@
                              Content="同じフォルダーの次のファイル (W)／一覧を更新 (F5)" />
                 </Button.ToolTip>
             </Button>
+            <Button x:Name="CropSaveDestinationButton" Click="CropSaveDestinationButton_Click"
+                    AutomationProperties.Name="切り抜きの保存先" ToolTipService.ShowOnDisabled="True"
+                    MinWidth="0" MinHeight="0" Height="{x:Static local:ViewerSettings.ToolbarButtonHeight}"
+                    Margin="{x:Static local:ViewerSettings.ToolbarButtonMargin}"
+                    Padding="{x:Static local:ViewerSettings.ToolbarButtonPadding}">
+                <local:ToolbarIcon Glyph="&#xE7A8;" />
+                <Button.ToolTip>
+                    <ToolTip FontSize="{x:Static local:ViewerSettings.UiFontSize}"
+                             Content="切り抜きの保存先を設定。右ドラッグで選択し、枠内をクリックしてPNGを保存・コピーします (Ctrl+C でコピー、Esc で解除)。" />
+                </Button.ToolTip>
+            </Button>
         </WrapPanel>
 
         <Border Grid.Row="1" Background="#141414" BorderBrush="#383838" BorderThickness="0,1"
@@ -246,14 +257,20 @@
                 <TextBlock x:Name="EmptyDocumentText" HorizontalAlignment="Center" VerticalAlignment="Center"
                            Foreground="#C4C4C4" Text="DocuWorksファイル（.xdw／.xbd）をドロップして開けます。" />
                 <Canvas x:Name="PageCanvas" Background="Transparent" ClipToBounds="True"
+                        Focusable="True" KeyboardNavigation.IsTabStop="False"
                         SizeChanged="PageCanvas_SizeChanged" PreviewMouseWheel="PageCanvas_PreviewMouseWheel"
                         MouseLeftButtonDown="PageCanvas_MouseLeftButtonDown" MouseMove="PageCanvas_MouseMove"
+                        MouseRightButtonDown="PageCanvas_MouseRightButtonDown" MouseRightButtonUp="PageCanvas_MouseRightButtonUp"
                         MouseLeftButtonUp="PageCanvas_MouseLeftButtonUp" LostMouseCapture="PageCanvas_LostMouseCapture">
                     <Image x:Name="DocumentPageImage" Stretch="Fill" AutomationProperties.Name="文書ページ">
                         <Image.RenderTransform>
                             <MatrixTransform x:Name="PageTransform" />
                         </Image.RenderTransform>
                     </Image>
+                    <Canvas x:Name="CropSelectionOverlay" IsHitTestVisible="False" Visibility="Collapsed">
+                        <Rectangle x:Name="CropRubberBand" Stroke="#60CDFF" Fill="#2060CDFF" StrokeDashArray="4,2"
+                                   StrokeThickness="{x:Static local:ViewerSettings.CropBorderWidth}" />
+                    </Canvas>
                 </Canvas>
             </Grid>
         </Border>
@@ -282,7 +299,7 @@
                        Text="—" ToolTip="ページ番号" AutomationProperties.Name="ページ番号"
                        AutomationProperties.LiveSetting="Polite" />
             <TextBlock x:Name="ZoomStatusText" Grid.Column="4" Margin="12,0,0,0" VerticalAlignment="Center"
-                       Text="—" ToolTip="表示倍率／全体表示 (F)／ウィンドウ連動ズーム (A)／ウィンドウのサイズ変更 (Ctrl＋ホイール)" />
+                       Text="—" ToolTip="表示倍率／全体表示 (F)／ウィンドウ連動ズーム (A)／ウィンドウのサイズ変更 (Ctrl または右ボタン＋ホイール)" />
         </Grid>
     </Grid>
 </Window>

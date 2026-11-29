@@ -22,6 +22,7 @@ public partial class MainWindow
             return;
 
         StopPanning();
+        CancelCropDrag();
         // 全体表示中は余白を詰め、拡大中はウィンドウの寸法を保って全体表示へ戻す。
         if (resizeWindow && viewport.IsFit && HasPageCanvasSize)
             ResizeWindowToPage(viewport.DisplayPageSize);
@@ -35,11 +36,13 @@ public partial class MainWindow
 
     private void Window_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        if ((Keyboard.Modifiers & ModifierKeys.Control) == 0)
+        bool rightButtonResize = e.RightButton == MouseButtonState.Pressed && PageCanvas.IsMouseOver && CanEditCrop;
+        if ((Keyboard.Modifiers & ModifierKeys.Control) == 0 && !rightButtonResize)
             return;
 
         // ページ側のホイール処理に届く前に、ウィンドウのサイズ変更として扱う。
         e.Handled = true;
+        CancelCropDrag();
         if (isBusy || WindowState != WindowState.Normal || e.Delta == 0 || !HasPageCanvasSize)
             return;
 

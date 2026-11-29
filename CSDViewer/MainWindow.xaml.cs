@@ -44,6 +44,7 @@ public partial class MainWindow : Window
         detailTimer.Tick += DetailTimer_Tick;
         AttachStartupDiagnostics();
         InitializeComponent();
+        InitializeCropOverlay();
         FitWheelZoomButton.IsChecked = (Application.Current as App)?.LastClosedFitWheelZoomEnabled ?? false;
         FitWheelZoomButton.Checked += FitWheelZoomButton_StateChanged;
         FitWheelZoomButton.Unchecked += FitWheelZoomButton_StateChanged;
@@ -204,6 +205,22 @@ public partial class MainWindow : Window
 
     private async void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == ViewerSettings.CopyCropShortcutKey
+            && cropSelection.HasSelection)
+        {
+            e.Handled = true;
+            if (!e.IsRepeat)
+                await ExportCropAsync(saveFile: false);
+            return;
+        }
+
+        if (e.Key == Key.Escape && !isBusy && (cropSelection.HasSelection || cropSelection.IsDragging))
+        {
+            e.Handled = true;
+            ClearCropSelection();
+            return;
+        }
+
         if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == ViewerSettings.SaveShortcutKey)
         {
             e.Handled = true;
@@ -388,6 +405,7 @@ public partial class MainWindow : Window
 
     private void ShowPage(RenderedPage page, int rotation = 0, bool isPageTurn = false)
     {
+        ClearCropSelection();
         Size previousPageSize = viewport.DisplayPageSize;
         fittedPage = page;
         displayedDpi = page.Dpi;
@@ -421,6 +439,7 @@ public partial class MainWindow : Window
         if (DocumentPageImage.Source is null || !spreadController.CanInteract(this))
             return;
 
+        CancelCropDrag();
         double previousScale = viewport.Scale;
         Point previousOffset = viewport.Offset;
         bool wasFit = viewport.IsFit;
@@ -456,8 +475,11 @@ public partial class MainWindow : Window
         }
         else if (e.ChangedButton == MouseButton.Left && e.ClickCount == 2)
         {
-            // ページのドラッグ処理より先に受け取り、元の位置とサイズへの復元はWPFに任せる。
             e.Handled = true;
+            if (cropSelection.IsDragging || cropSelection.HitTest(e.GetPosition(PageCanvas), viewport) != CropHit.None)
+                return;
+
+            // ページのドラッグ処理より先に受け取り、元の位置とサイズへの復元はWPFに任せる。
             StopPanning();
             WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
         }
@@ -468,6 +490,19 @@ public partial class MainWindow : Window
 
     private void PageCanvas_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
+        if (cropSelection.IsDragging)
+        {
+            e.Handled = true;
+            return;
+        }
+
+        Point position = e.GetPosition(PageCanvas);
+        if (CanEditCrop && cropSelection.BeginAdjustment(position, viewport))
+        {
+            e.Handled = CaptureCropDrag();
+            return;
+        }
+
         if (viewport.IsFit)
         {
             if (CanMoveWindowFromPage && e.OriginalSource == DocumentPageImage && e.ButtonState == MouseButtonState.Pressed)
@@ -482,7 +517,7 @@ public partial class MainWindow : Window
         if (!spreadController.CanInteract(this) || !viewport.CanPan || !PageCanvas.CaptureMouse())
             return;
 
-        panPointer = e.GetPosition(PageCanvas);
+        panPointer = position;
         UpdatePanCursor();
         e.Handled = true;
     }
@@ -499,19 +534,48 @@ public partial class MainWindow : Window
 
     private void PageCanvas_MouseMove(object sender, MouseEventArgs e)
     {
-        if (panPointer is not { } previous)
+        Point position = e.GetPosition(PageCanvas);
+        if (cropSelection.IsDragging)
+        {
+            MouseButtonState button = cropSelection.Mode == CropHit.NewSelection ? e.RightButton : e.LeftButton;
+            if (button == MouseButtonState.Pressed && CanEditCrop)
+            {
+                cropSelection.Update(position, viewport);
+                UpdateCropOverlay();
+                UpdatePanCursor(position);
+            }
+            else
+                CancelCropDrag();
+
+            e.Handled = true;
             return;
+        }
+
+        if (panPointer is not { } previous)
+        {
+            if (cropSelection.HasSelection)
+                UpdatePanCursor(position);
+            return;
+        }
 
         if (e.LeftButton == MouseButtonState.Pressed)
-            PanTo(e.GetPosition(PageCanvas), previous);
+            PanTo(position, previous);
         else
             StopPanning();
 
         e.Handled = true;
     }
 
-    private void PageCanvas_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    private async void PageCanvas_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
+        if (cropSelection.IsDragging && cropSelection.Mode != CropHit.NewSelection)
+        {
+            e.Handled = true;
+            if (CompleteCropDrag(e.GetPosition(PageCanvas)))
+                await ExportCropAsync(saveFile: true);
+            return;
+        }
+
         if (panPointer is not { } previous)
             return;
 
@@ -520,7 +584,11 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
-    private void PageCanvas_LostMouseCapture(object sender, MouseEventArgs e) => StopPanning();
+    private void PageCanvas_LostMouseCapture(object sender, MouseEventArgs e)
+    {
+        CancelCropDrag();
+        StopPanning();
+    }
 
     private void PanTo(Point position, Point previous)
     {
@@ -547,20 +615,29 @@ public partial class MainWindow : Window
 
     private void UpdatePanAvailability()
     {
-        if ((!spreadController.CanInteract(this) || !viewport.CanPan) && panPointer is not null)
+        bool canInteract = spreadController.CanInteract(this);
+        if (!canInteract)
+            CancelCropDrag();
+        if ((!canInteract || !viewport.CanPan) && panPointer is not null)
             StopPanning();
         else
             UpdatePanCursor();
     }
 
-    private void UpdatePanCursor()
+    private void UpdatePanCursor(Point? position = null)
     {
-        DocumentPageImage.Cursor = CanMoveWindowFromPage ? Cursors.Hand : null;
-        PageCanvas.Cursor = !spreadController.CanInteract(this) || !viewport.CanPan ? Cursors.Arrow
-            : panPointer is null ? Cursors.Hand : Cursors.SizeAll;
+        Cursor? cropCursor = cropSelection.HasSelection || cropSelection.IsDragging
+            ? GetCropCursor(position ?? Mouse.GetPosition(PageCanvas)) : null;
+        DocumentPageImage.Cursor = cropCursor is null && CanMoveWindowFromPage ? Cursors.Hand : null;
+        PageCanvas.Cursor = cropCursor ?? (!spreadController.CanInteract(this) || !viewport.CanPan ? Cursors.Arrow
+            : panPointer is null ? Cursors.Hand : Cursors.SizeAll);
     }
 
-    private void ApplyPageTransform() => PageTransform.Matrix = viewport.PageToView;
+    private void ApplyPageTransform()
+    {
+        PageTransform.Matrix = viewport.PageToView;
+        UpdateCropOverlay();
+    }
 
     private async Task<bool> RunDocumentOperationAsync(string progress, string failure, Func<Task> operation,
         CancellationToken cancellationToken = default)
@@ -654,6 +731,7 @@ public partial class MainWindow : Window
             closeWhenReady = true;
             diffCancellation?.Cancel();
             saveCancellation?.Cancel();
+            cropCancellation?.Cancel();
             e.Cancel = true;
         }
     }
@@ -665,6 +743,7 @@ public partial class MainWindow : Window
         spreadController.Unregister(this);
         syncWindowSource?.RemoveHook(SyncWindowHook);
         directoryDocumentCache.Dispose();
+        ClearCropSelection();
         StopPanning();
         CancelDetailRender();
         session.Dispose();
