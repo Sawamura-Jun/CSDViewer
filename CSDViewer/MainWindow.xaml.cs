@@ -455,7 +455,6 @@ public partial class MainWindow : Window
         Size previousPageSize = viewport.DisplayPageSize;
         fittedPage = page;
         displayedDpi = page.Dpi;
-        usePageTurnFitDpi = isPageTurn;
         DocumentPageImage.Source = page.Image;
         DocumentPageImage.Width = page.ReferenceSize.Width;
         DocumentPageImage.Height = page.ReferenceSize.Height;
@@ -466,7 +465,7 @@ public partial class MainWindow : Window
         ApplyPageTransform();
         UpdateSearchHighlight();
         UpdateZoomStatus();
-        UpdateSettledBitmapScaling();
+        UpdateBitmapScaling();
         UpdatePanCursor();
     }
 

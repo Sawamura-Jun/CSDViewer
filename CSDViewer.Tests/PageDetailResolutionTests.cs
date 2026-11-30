@@ -7,13 +7,11 @@ public class PageDetailResolutionTests
 {
     [Theory]
     [InlineData(0.5, 120)]
-    [InlineData(1.0, 180)]
-    [InlineData(1.6, 240)]
-    [InlineData(2.0, 300)]
-    [InlineData(2.5, 360)]
-    [InlineData(3.0, 480)]
-    [InlineData(3.5, 540)]
-    [InlineData(4.0, 600)]
+    [InlineData(1.0, 240)]
+    [InlineData(1.6, 360)]
+    [InlineData(2.0, 480)]
+    [InlineData(2.5, 540)]
+    [InlineData(3.0, 600)]
     [InlineData(32.0, 600)]
     public void SelectDpiIncreasesWithScreenScaleUpToTheSdkLimit(double screenScale, int expected)
     {
@@ -21,10 +19,10 @@ public class PageDetailResolutionTests
     }
 
     [Theory]
-    [InlineData(920, 690, 1.0, 180, 180)]
-    [InlineData(920, 690, 1.5, 240, 240)]
+    [InlineData(920, 690, 1.0, 240, 240)]
+    [InlineData(920, 690, 1.5, 300, 360)]
     [InlineData(992, 1403, 1.0, 120, 120)]
-    [InlineData(920, 730, 1.0, 120, 180)]
+    [InlineData(920, 730, 1.0, 180, 240)]
     public void SelectFitDpiUsesTheSameScaleAndScreenDpiAsZoom(
         int pageWidth, int pageHeight, double screenScale, int fitDpi, int zoomedDpi)
     {

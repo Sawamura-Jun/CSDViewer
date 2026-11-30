@@ -14,7 +14,6 @@ public partial class MainWindow
     private CancellationTokenSource? detailRequest;
     private RenderedPage? fittedPage;
     private int displayedDpi;
-    private bool usePageTurnFitDpi;
 
     private PageRenderTarget GetPageRenderTarget()
     {
@@ -28,10 +27,7 @@ public partial class MainWindow
         if (isBusy || IsShowingPageThumbnails || fittedPage is null)
             return;
 
-        // ホイール操作とウィンドウのリサイズ中は、応答性を優先する。
-        if (isInteracting)
-            RenderOptions.SetBitmapScalingMode(DocumentPageImage, BitmapScalingMode.LowQuality);
-
+        UpdateBitmapScaling(isInteracting);
         detailTimer.Start();
     }
 
@@ -54,9 +50,6 @@ public partial class MainWindow
             return;
 
         int dpi = GetPageRenderTarget().SelectDpi(viewport.Scale);
-        // ページめくり後の全体表示は240 DPIとし、拡大中は必要に応じて解像度を上げる。
-        if (usePageTurnFitDpi)
-            dpi = viewport.IsFit ? ViewerSettings.PageTurnFitDpi : Math.Max(ViewerSettings.PageTurnFitDpi, dpi);
 
         // 縮小後も現在の表示に合うDPIを選ぶ。全体表示の画像は同じDPIのときに再利用する。
         BitmapSource? cachedImage = dpi == fit.Dpi ? fit.Image
@@ -67,7 +60,7 @@ public partial class MainWindow
             return;
         }
 
-        UpdateSettledBitmapScaling();
+        UpdateBitmapScaling();
 
         using var request = new CancellationTokenSource();
         detailRequest = request;
@@ -104,20 +97,23 @@ public partial class MainWindow
         if (viewport.IsFit && fittedPage is { } fit && fit.Dpi != dpi)
             fittedPage = fit with { Image = image, Dpi = dpi };
 
-        UpdateSettledBitmapScaling();
+        UpdateBitmapScaling();
     }
 
-    private void UpdateSettledBitmapScaling()
+    private void UpdateBitmapScaling(bool isInteracting = false)
     {
         if (DocumentPageImage.Source is not BitmapSource image)
             return;
 
-        // 細線が画素の間に落ちないよう、縮小表示には周囲の画素を取り込む補間を使う。
+        // 画面の実ピクセル数で判定し、等倍以上では隣接する画素を混ぜずに表示する。
+        // 縮小は操作中のみ速度を優先し、停止後は細線が欠けにくい補間に戻す。
         DpiScale screenDpi = VisualTreeHelper.GetDpi(PageCanvas);
         double displayWidth = DocumentPageImage.Width * viewport.Scale * screenDpi.DpiScaleX;
         double displayHeight = DocumentPageImage.Height * viewport.Scale * screenDpi.DpiScaleY;
         bool isDownsampling = displayWidth < image.PixelWidth || displayHeight < image.PixelHeight;
         RenderOptions.SetBitmapScalingMode(DocumentPageImage,
-            isDownsampling ? BitmapScalingMode.HighQuality : BitmapScalingMode.Linear);
+            isDownsampling
+                ? (isInteracting ? BitmapScalingMode.LowQuality : BitmapScalingMode.HighQuality)
+                : BitmapScalingMode.NearestNeighbor);
     }
 }

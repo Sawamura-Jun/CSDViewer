@@ -1,11 +1,44 @@
+using System.Reflection;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using CSDViewer.DocuWorks;
 
 namespace CSDViewer.Tests;
 
 public class WindowInteractionTests
 {
+    [Theory]
+    [InlineData(0.5, BitmapScalingMode.NearestNeighbor, BitmapScalingMode.NearestNeighbor)]
+    [InlineData(1.5, BitmapScalingMode.HighQuality, BitmapScalingMode.LowQuality)]
+    public Task PageScaling_UsesScreenPixelsToChooseInterpolation(
+        double bitmapScale, BitmapScalingMode settledMode, BitmapScalingMode interactingMode) => RunWithWindow(window =>
+    {
+        window.UpdateLayout();
+        var canvas = (FrameworkElement)window.FindName("PageCanvas");
+        var image = (UIElement)window.FindName("DocumentPageImage");
+        Size pageSize = canvas.RenderSize;
+        DpiScale dpi = VisualTreeHelper.GetDpi(canvas);
+        int width = (int)Math.Ceiling(pageSize.Width * dpi.DpiScaleX * bitmapScale);
+        int height = (int)Math.Ceiling(pageSize.Height * dpi.DpiScaleY * bitmapScale);
+        var bitmap = BitmapSource.Create(width, height, 96, 96, PixelFormats.Gray8, null, new byte[width * height], width);
+
+        // SDKに依存せず、実ウィンドウのDPIで拡大と縮小の両方を検証する。
+        typeof(MainWindow).GetMethod("ShowPage", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(window, [new RenderedPage(bitmap, pageSize, ViewerSettings.ReferenceDpi), 0, false]);
+        Assert.Equal(settledMode, RenderOptions.GetBitmapScalingMode(image));
+
+        var wheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, 120)
+        {
+            RoutedEvent = Mouse.PreviewMouseWheelEvent
+        };
+        canvas.RaiseEvent(wheel);
+        Assert.True(wheel.Handled);
+        Assert.Equal(interactingMode, RenderOptions.GetBitmapScalingMode(image));
+    });
+
     [Fact]
     public Task DoubleClickingThePageViewport_MaximizesAndRestoresWindowBounds() => RunWithWindow(window =>
     {
