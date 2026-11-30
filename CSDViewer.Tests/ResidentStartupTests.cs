@@ -54,9 +54,27 @@ public class ResidentStartupTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Executable_ForwardsToResidentBeforeLoadingWpf(bool withDocuments)
+    [InlineData(true, false, false)]
+    [InlineData(true, true, true)]
+    [InlineData(false, false, true)]
+    [InlineData(false, true, false)]
+    public void StartupViewer_SwitchExchangesTheClickAssignments(bool openInDocuWorksWithControl, bool controlPressed, bool expected)
+    {
+        Assert.Equal(expected, Program.ShouldOpenInDocuWorks(controlPressed, openInDocuWorksWithControl));
+    }
+
+    [Fact]
+    public void StartupDocumentPaths_ResolveRelativePathsAndFileUrisAndIgnoreUnsupportedFiles()
+    {
+        string launchDirectory = Path.Combine(Path.GetTempPath(), "起動元 フォルダー");
+        string[] expected = [Path.Combine(launchDirectory, "文書 1.XDW"), Path.Combine(launchDirectory, "文書 2.xbd")];
+        string[] args = ["文書 1.XDW", new Uri(expected[1]).AbsoluteUri, "対象外.txt"];
+
+        Assert.Equal(expected, StartupDocumentPaths.Resolve(args, launchDirectory));
+    }
+
+    [Fact]
+    public async Task Executable_WithoutDocumentsForwardsToResidentBeforeLoadingWpf()
     {
         DirectoryInfo application = Directory.CreateTempSubdirectory("CSDViewer-startup-");
         DirectoryInfo launch = application.CreateSubdirectory("起動元 フォルダー");
@@ -84,22 +102,13 @@ public class ResidentStartupTests
                 UseShellExecute = false,
                 RedirectStandardError = true
             };
-            string[] expected = [];
-            if (withDocuments)
-            {
-                expected = [Path.Combine(launch.FullName, "文書 1.XDW"), Path.Combine(launch.FullName, "文書 2.xbd")];
-                startInfo.ArgumentList.Add("文書 1.XDW");
-                startInfo.ArgumentList.Add(new Uri(expected[1]).AbsoluteUri);
-                startInfo.ArgumentList.Add("対象外.txt");
-            }
-
             using var process = Process.Start(startInfo)!;
             try
             {
                 Task<string> errors = process.StandardError.ReadToEndAsync();
                 await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(15));
                 Assert.True(process.ExitCode == 0, await errors);
-                Assert.Equal(expected, await received.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+                Assert.Empty(await received.Task.WaitAsync(TimeSpan.FromSeconds(5)));
             }
             finally
             {

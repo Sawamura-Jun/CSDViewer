@@ -41,7 +41,7 @@ internal static class Program
     private static int RunStartup(string[] args, bool controlPressed)
     {
         string[] paths = StartupDocumentPaths.Resolve(args, Environment.CurrentDirectory);
-        if (controlPressed && paths.Length > 0 && StartupSettings.OpenInDocuWorksWithControl)
+        if (paths.Length > 0 && ShouldOpenInDocuWorks(controlPressed, StartupSettings.OpenInDocuWorksWithControl))
         {
             StartupDiagnostics.Write("startup.route", $"target=docuworks documents={paths.Length}");
             return OpenStartupDocumentsInDocuWorks(paths);
@@ -72,6 +72,10 @@ internal static class Program
         using (broker)
             return RunApplication(broker, requests, paths);
     }
+
+    // 設定がオフの場合は、Ctrlを押していないときにDocuWorks Viewerを開く。
+    internal static bool ShouldOpenInDocuWorks(bool controlPressed, bool openInDocuWorksWithControl) =>
+        controlPressed == openInDocuWorksWithControl;
 
     private static int OpenStartupDocumentsInDocuWorks(string[] paths)
     {

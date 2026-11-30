@@ -26,31 +26,29 @@ internal sealed class TrayIcon : IDisposable
         {
             Name = "TrayApplicationMenu",
             ShowImageMargin = false,
-            ShowCheckMargin = true,
             Font = _font,
             ForeColor = Drawing.ColorTranslator.FromHtml(ViewerSettings.TrayMenuForeground),
             Renderer = new Forms.ToolStripProfessionalRenderer(new DarkMenuColors()) { RoundedEdges = false }
         };
         var openItem = new Forms.ToolStripMenuItem("CSDViewerを開く") { Name = "TrayOpenViewerMenuItem" };
-        var controlLaunchItem = new Forms.ToolStripMenuItem("Ctrlを押して起動するとDocuWorks Viewerで開く")
+        var switchLaunchViewerItem = new Forms.ToolStripMenuItem
         {
-            Name = "TrayOpenInDocuWorksWithControlMenuItem"
+            Name = "TraySwitchLaunchViewerMenuItem"
         };
         var exitItem = new Forms.ToolStripMenuItem("終了") { Name = "TrayExitApplicationMenuItem" };
-        _menu.Opening += (_, _) => controlLaunchItem.Checked = StartupSettings.OpenInDocuWorksWithControl;
+        _menu.Opening += (_, _) => switchLaunchViewerItem.Text = StartupSettings.OpenInDocuWorksWithControl
+            ? "起動先を切り替える（通常は CSDViewer、Ctrl＋クリックは DocuWorks Viewer）"
+            : "起動先を切り替える（通常は DocuWorks Viewer、Ctrl＋クリックは CSDViewer）";
         openItem.Click += (_, _) => openViewer();
-        controlLaunchItem.Click += (_, _) =>
+        switchLaunchViewerItem.Click += (_, _) =>
         {
-            bool enabled = !controlLaunchItem.Checked;
-            if (StartupSettings.TrySetOpenInDocuWorksWithControl(enabled))
-                controlLaunchItem.Checked = enabled;
-            else
-                Forms.MessageBox.Show("Ctrlキーによる起動切り替えの設定を保存できませんでした。",
+            if (!StartupSettings.TrySetOpenInDocuWorksWithControl(!StartupSettings.OpenInDocuWorksWithControl))
+                Forms.MessageBox.Show("起動先の設定を保存できませんでした。",
                     ViewerSettings.ApplicationName, Forms.MessageBoxButtons.OK, Forms.MessageBoxIcon.Error);
         };
         exitItem.Click += (_, _) => exitApplication();
         _menu.Items.Add(openItem);
-        _menu.Items.Add(controlLaunchItem);
+        _menu.Items.Add(switchLaunchViewerItem);
         _menu.Items.Add(exitItem);
         _notifyIcon = new Forms.NotifyIcon
         {
