@@ -21,6 +21,8 @@ CSDViewer は、DocuWorks 文書（`.xdw`）とバインダー（`.xbd`）を閲
 | 初期設定 | CSDViewer | DocuWorks Viewer |
 | 切り替え後 | DocuWorks Viewer | CSDViewer |
 
+同じメニューの「縮小品質を切り替える」で、操作停止後の縮小表示を `HighQuality` と `LowQuality` で切り替えられます。設定は起動中の全ウィンドウに共通で、起動時は `LowQuality` です。
+
 ### 主な操作
 
 | 操作 | キー・マウス操作 |

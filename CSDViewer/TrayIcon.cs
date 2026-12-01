@@ -13,7 +13,7 @@ internal sealed class TrayIcon : IDisposable
     private readonly Drawing.Font _font;
     private bool _disposed;
 
-    public TrayIcon(Action openViewer, Action exitApplication)
+    public TrayIcon(Action openViewer, Func<bool> toggleDownsamplingQuality, Action exitApplication)
     {
         // アイコンを埋め込みリソースから読み、配置先や単一ファイル発行に依存させない。
         using Stream stream = typeof(TrayIcon).Assembly.GetManifestResourceStream(ViewerSettings.TrayIconResourceName)
@@ -35,6 +35,10 @@ internal sealed class TrayIcon : IDisposable
         {
             Name = "TraySwitchLaunchViewerMenuItem"
         };
+        var downsamplingQualityItem = new Forms.ToolStripMenuItem(DownsamplingQualityText(ViewerSettings.DefaultHighQualityDownsampling))
+        {
+            Name = "TrayToggleDownsamplingQualityMenuItem"
+        };
         var exitItem = new Forms.ToolStripMenuItem("終了") { Name = "TrayExitApplicationMenuItem" };
         _menu.Opening += (_, _) => switchLaunchViewerItem.Text = StartupSettings.OpenInDocuWorksWithControl
             ? "起動先を切り替える（通常は CSDViewer、Ctrl＋クリックは DocuWorks Viewer）"
@@ -46,9 +50,11 @@ internal sealed class TrayIcon : IDisposable
                 Forms.MessageBox.Show("起動先の設定を保存できませんでした。",
                     ViewerSettings.ApplicationName, Forms.MessageBoxButtons.OK, Forms.MessageBoxIcon.Error);
         };
+        downsamplingQualityItem.Click += (_, _) => downsamplingQualityItem.Text = DownsamplingQualityText(toggleDownsamplingQuality());
         exitItem.Click += (_, _) => exitApplication();
         _menu.Items.Add(openItem);
         _menu.Items.Add(switchLaunchViewerItem);
+        _menu.Items.Add(downsamplingQualityItem);
         _menu.Items.Add(exitItem);
         _notifyIcon = new Forms.NotifyIcon
         {
@@ -62,6 +68,9 @@ internal sealed class TrayIcon : IDisposable
             if (e.Button == Forms.MouseButtons.Left) openViewer();
         };
     }
+
+    private static string DownsamplingQualityText(bool highQuality) =>
+        $"縮小品質を切り替える（操作停止後：{(highQuality ? "HighQuality" : "LowQuality")}）";
 
     public void Dispose()
     {

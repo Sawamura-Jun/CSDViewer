@@ -7,7 +7,7 @@ namespace CSDViewer;
 public static class ViewerSettings
 {
     public const string ApplicationName = "CSDViewer";
-    public const string ApplicationTitle = ApplicationName + " v1.1.3";
+    public const string ApplicationTitle = ApplicationName + " v1.1.4";
     public const double WindowWidth = 1000;
     public const double WindowHeight = 708;
     public const double MinimumWindowWidth = 600;
@@ -81,6 +81,7 @@ public static class ViewerSettings
     internal static Color DiffAddedColor { get; } = Colors.Red;
     internal static Color DiffDeletedColor { get; } = Colors.Blue;
     internal const double DetailOversamplingFactor = 1.8;
+    internal const bool DefaultHighQualityDownsampling = false;
     internal const double WheelZoomFactor = 1.25;
     internal const double MouseWheelDeltaPerStep = 120;
     internal const double MaximumZoomScale = 32;

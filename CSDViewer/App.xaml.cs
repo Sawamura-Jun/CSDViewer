@@ -17,6 +17,7 @@ public partial class App : Application
     private TrayIcon? trayIcon;
     private bool processingOpenRequests;
     private bool exiting;
+    private bool highQualityDownsampling = ViewerSettings.DefaultHighQualityDownsampling;
     private int nextStartupWindowIndex;
     internal bool LastClosedFitWheelZoomEnabled { get; private set; }
 
@@ -39,7 +40,8 @@ public partial class App : Application
 #endif
         StartupDiagnostics.Write("app.startup", $"documents={startupPaths.Length} {StartupDiagnostics.ForegroundWindow()}");
 
-        trayIcon = new TrayIcon(() => QueueOpenRequest([], "tray"), () => Dispatcher.InvokeAsync(ExitApplication));
+        trayIcon = new TrayIcon(() => QueueOpenRequest([], "tray"), ToggleDownsamplingQuality,
+            () => Dispatcher.InvokeAsync(ExitApplication));
 
         // 初回の起動引数を先に処理し、WPFの初期化中に届いた要求はその後に表示する。
         EnqueueOpenRequest(startupPaths, "startup");
@@ -118,6 +120,7 @@ public partial class App : Application
     internal void OpenWindow(string? path = null, MainWindow? near = null)
     {
         var window = new MainWindow();
+        window.SetDownsamplingQuality(highQualityDownsampling);
         window.Closed += ViewerWindow_Closed;
         MainWindow ??= window;
 
@@ -140,6 +143,15 @@ public partial class App : Application
 
         if (path is not null)
             _ = window.OpenDocumentAsync(path, startupIndex);
+    }
+
+    private bool ToggleDownsamplingQuality()
+    {
+        highQualityDownsampling = !highQualityDownsampling;
+        foreach (var window in Windows.OfType<MainWindow>())
+            window.SetDownsamplingQuality(highQualityDownsampling);
+
+        return highQualityDownsampling;
     }
 
     private void ViewerWindow_Closed(object? sender, EventArgs e)

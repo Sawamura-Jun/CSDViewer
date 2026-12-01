@@ -14,6 +14,8 @@ public partial class MainWindow
     private CancellationTokenSource? detailRequest;
     private RenderedPage? fittedPage;
     private int displayedDpi;
+    private bool highQualityDownsampling = ViewerSettings.DefaultHighQualityDownsampling;
+    private bool isChangingPageScale;
 
     private PageRenderTarget GetPageRenderTarget()
     {
@@ -100,20 +102,27 @@ public partial class MainWindow
         UpdateBitmapScaling();
     }
 
+    internal void SetDownsamplingQuality(bool highQuality)
+    {
+        highQualityDownsampling = highQuality;
+        UpdateBitmapScaling(isChangingPageScale);
+    }
+
     private void UpdateBitmapScaling(bool isInteracting = false)
     {
+        isChangingPageScale = isInteracting;
         if (DocumentPageImage.Source is not BitmapSource image)
             return;
 
         // 画面の実ピクセル数で判定し、等倍以上では隣接する画素を混ぜずに表示する。
-        // 縮小は操作中のみ速度を優先し、停止後は細線が欠けにくい補間に戻す。
+        // 縮小は操作中に速度を優先し、停止後は通知領域で選んだ品質を使う。
         DpiScale screenDpi = VisualTreeHelper.GetDpi(PageCanvas);
         double displayWidth = DocumentPageImage.Width * viewport.Scale * screenDpi.DpiScaleX;
         double displayHeight = DocumentPageImage.Height * viewport.Scale * screenDpi.DpiScaleY;
         bool isDownsampling = displayWidth < image.PixelWidth || displayHeight < image.PixelHeight;
         RenderOptions.SetBitmapScalingMode(DocumentPageImage,
             isDownsampling
-                ? (isInteracting ? BitmapScalingMode.LowQuality : BitmapScalingMode.HighQuality)
+                ? (!isInteracting && highQualityDownsampling ? BitmapScalingMode.HighQuality : BitmapScalingMode.LowQuality)
                 : BitmapScalingMode.NearestNeighbor);
     }
 }

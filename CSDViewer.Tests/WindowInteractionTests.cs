@@ -5,16 +5,33 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using CSDViewer.DocuWorks;
+using Forms = System.Windows.Forms;
 
 namespace CSDViewer.Tests;
 
 public class WindowInteractionTests
 {
+    [Fact]
+    public Task TrayMenu_DisplaysTheDefaultAndTogglesQualityBothWays() => RunWithWindow(_ =>
+    {
+        bool highQuality = ViewerSettings.DefaultHighQualityDownsampling;
+        using var tray = new TrayIcon(() => { }, () => highQuality = !highQuality, () => { });
+        var menu = (Forms.ContextMenuStrip)typeof(TrayIcon).GetField("_menu", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(tray)!;
+        var item = Assert.IsType<Forms.ToolStripMenuItem>(menu.Items["TrayToggleDownsamplingQualityMenuItem"]);
+
+        Assert.Contains("LowQuality", item.Text);
+        item.PerformClick();
+        Assert.Contains("HighQuality", item.Text);
+        item.PerformClick();
+        Assert.Contains("LowQuality", item.Text);
+    });
+
     [Theory]
     [InlineData(0.5, BitmapScalingMode.NearestNeighbor, BitmapScalingMode.NearestNeighbor)]
     [InlineData(1.5, BitmapScalingMode.HighQuality, BitmapScalingMode.LowQuality)]
     public Task PageScaling_UsesScreenPixelsToChooseInterpolation(
-        double bitmapScale, BitmapScalingMode settledMode, BitmapScalingMode interactingMode) => RunWithWindow(window =>
+        double bitmapScale, BitmapScalingMode highQualityMode, BitmapScalingMode lowQualityMode) => RunWithWindow(window =>
     {
         window.UpdateLayout();
         var canvas = (FrameworkElement)window.FindName("PageCanvas");
@@ -28,7 +45,13 @@ public class WindowInteractionTests
         // SDKに依存せず、実ウィンドウのDPIで拡大と縮小の両方を検証する。
         typeof(MainWindow).GetMethod("ShowPage", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(window, [new RenderedPage(bitmap, pageSize, ViewerSettings.ReferenceDpi), 0, false]);
-        Assert.Equal(settledMode, RenderOptions.GetBitmapScalingMode(image));
+        Assert.Equal(lowQualityMode, RenderOptions.GetBitmapScalingMode(image));
+
+        window.SetDownsamplingQuality(true);
+        Assert.Equal(highQualityMode, RenderOptions.GetBitmapScalingMode(image));
+        window.SetDownsamplingQuality(false);
+        Assert.Equal(lowQualityMode, RenderOptions.GetBitmapScalingMode(image));
+        window.SetDownsamplingQuality(true);
 
         var wheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, 120)
         {
@@ -36,7 +59,12 @@ public class WindowInteractionTests
         };
         canvas.RaiseEvent(wheel);
         Assert.True(wheel.Handled);
-        Assert.Equal(interactingMode, RenderOptions.GetBitmapScalingMode(image));
+        Assert.Equal(lowQualityMode, RenderOptions.GetBitmapScalingMode(image));
+
+        // 操作中に設定を切り替えても、速度優先の補間は操作が終わるまで続く。
+        window.SetDownsamplingQuality(false);
+        window.SetDownsamplingQuality(true);
+        Assert.Equal(lowQualityMode, RenderOptions.GetBitmapScalingMode(image));
     });
 
     [Fact]
