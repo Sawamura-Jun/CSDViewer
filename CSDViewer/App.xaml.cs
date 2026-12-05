@@ -18,6 +18,7 @@ public partial class App : Application
     private bool processingOpenRequests;
     private bool exiting;
     private bool highQualityDownsampling = ViewerSettings.DefaultHighQualityDownsampling;
+    private bool useThumbnailsDuringPageTurn = ViewerSettings.DefaultUseThumbnailsDuringPageTurn;
     private int nextStartupWindowIndex;
     internal bool LastClosedFitWheelZoomEnabled { get; private set; }
 
@@ -40,7 +41,7 @@ public partial class App : Application
 #endif
         StartupDiagnostics.Write("app.startup", $"documents={startupPaths.Length} {StartupDiagnostics.ForegroundWindow()}");
 
-        trayIcon = new TrayIcon(() => QueueOpenRequest([], "tray"), ToggleDownsamplingQuality,
+        trayIcon = new TrayIcon(() => QueueOpenRequest([], "tray"), ToggleDownsamplingQuality, TogglePageTurnThumbnails,
             () => Dispatcher.InvokeAsync(ExitApplication));
 
         // 初回の起動引数を先に処理し、WPFの初期化中に届いた要求はその後に表示する。
@@ -121,6 +122,7 @@ public partial class App : Application
     {
         var window = new MainWindow();
         window.SetDownsamplingQuality(highQualityDownsampling);
+        window.SetPageTurnThumbnails(useThumbnailsDuringPageTurn);
         window.Closed += ViewerWindow_Closed;
         MainWindow ??= window;
 
@@ -152,6 +154,15 @@ public partial class App : Application
             window.SetDownsamplingQuality(highQualityDownsampling);
 
         return highQualityDownsampling;
+    }
+
+    private bool TogglePageTurnThumbnails()
+    {
+        useThumbnailsDuringPageTurn = !useThumbnailsDuringPageTurn;
+        foreach (var window in Windows.OfType<MainWindow>())
+            window.SetPageTurnThumbnails(useThumbnailsDuringPageTurn);
+
+        return useThumbnailsDuringPageTurn;
     }
 
     private void ViewerWindow_Closed(object? sender, EventArgs e)

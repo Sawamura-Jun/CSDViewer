@@ -45,8 +45,8 @@ public partial class MainWindow
         CommandManager.InvalidateRequerySuggested();
     }
 
-    internal Task NavigateLocallyAsync(int step, bool moveFile) => moveFile
-        ? GoToFileLocallyAsync(step) : GoToPageLocallyAsync(currentPage + step);
+    internal Task NavigateLocallyAsync(int step, bool moveFile, PageTurnOptions pageTurn) => moveFile
+        ? GoToFileLocallyAsync(step) : GoToPageLocallyAsync(currentPage + step, pageTurn);
 
     internal void ApplySyncView(PageSyncState state)
     {

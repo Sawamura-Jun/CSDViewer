@@ -371,7 +371,9 @@ public partial class MainWindow : Window
             return;
 
         e.Handled = true;
-        await GoToPageAsync(e.Key is Key.PageUp or ViewerSettings.PreviousPageShortcutKey ? -1 : 1);
+        var pageTurn = e.Key is Key.PageUp or Key.PageDown
+            ? TrackPageTurnKey(e.Key, IsShortcutRepeat(e), e.Timestamp) : default;
+        await GoToPageAsync(e.Key is Key.PageUp or ViewerSettings.PreviousPageShortcutKey ? -1 : 1, pageTurn);
     }
 
     private bool IsShortcutRepeat(KeyEventArgs e)
@@ -429,28 +431,31 @@ public partial class MainWindow : Window
 
     private async void GoToNextPage(object sender, ExecutedRoutedEventArgs e) => await GoToPageAsync(1);
 
-    private Task GoToPageAsync(int step) => spreadController.NavigateAsync(this, step, moveFile: false);
+    private Task GoToPageAsync(int step, PageTurnOptions pageTurn = default) =>
+        spreadController.NavigateAsync(this, step, moveFile: false, pageTurn);
 
-    private async Task GoToPageLocallyAsync(int page)
+    private async Task GoToPageLocallyAsync(int page, PageTurnOptions pageTurn = default)
     {
         if (!CanGoToPage(page))
             return;
 
         await RunDocumentOperationAsync($"{page}ページ目を描画しています…", "ページを表示できませんでした。",
-            () => DisplayPageAsync(page));
+            () => DisplayPageAsync(page, pageTurn));
     }
 
-    private async Task DisplayPageAsync(int page)
+    private async Task DisplayPageAsync(int page, PageTurnOptions pageTurn = default)
     {
-        var rendered = await session.RenderPreviewPageAsync(page);
+        var rendered = await session.RenderPreviewPageAsync(page, pageTurn.UseThumbnail && !pageTurn.KeyRelease.IsCancellationRequested);
         HidePageThumbnails();
         currentPage = page;
         ShowPage(rendered, pageRotations.GetValueOrDefault(page), isPageTurn: true);
+        SetPageTurnDetailHold(pageTurn.KeyRelease);
         UpdatePageNumber();
     }
 
     private void ShowPage(RenderedPage page, int rotation = 0, bool isPageTurn = false)
     {
+        SetPageTurnDetailHold(default);
         ClearCropSelection();
         Size previousPageSize = viewport.DisplayPageSize;
         fittedPage = page;
@@ -797,6 +802,8 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         isClosed = true;
+        SetPageTurnDetailHold(default);
+        EndPageTurnKeyHold();
         LogInputState("window.closed");
         spreadController.Unregister(this);
         syncWindowSource?.RemoveHook(SyncWindowHook);

@@ -7,7 +7,7 @@ namespace CSDViewer;
 public static class ViewerSettings
 {
     public const string ApplicationName = "CSDViewer";
-    public const string ApplicationTitle = ApplicationName + " v1.1.4";
+    public const string ApplicationTitle = ApplicationName + " v1.1.5";
     public const double WindowWidth = 1000;
     public const double WindowHeight = 708;
     public const double MinimumWindowWidth = 600;
@@ -67,6 +67,8 @@ public static class ViewerSettings
     internal const int DocuWorksViewerWindowPollMilliseconds = 40;
     internal const int DocuWorksViewerWindowTimeoutMilliseconds = 3000;
     internal const int PageTurnPreviewDpi = 120;
+    internal const int ThumbnailPageTurnHoldMilliseconds = 1500;
+    internal const bool DefaultUseThumbnailsDuringPageTurn = true;
     internal const int DetailRenderDelayMilliseconds = 220;
     internal const int DetailDpiStep = 60;
     // DocuWorks SDKの XDW_IMAGE_OPTION.nDpi が受け付ける上限。
@@ -81,7 +83,7 @@ public static class ViewerSettings
     internal static Color DiffAddedColor { get; } = Colors.Red;
     internal static Color DiffDeletedColor { get; } = Colors.Blue;
     internal const double DetailOversamplingFactor = 1.8;
-    internal const bool DefaultHighQualityDownsampling = false;
+    internal const bool DefaultHighQualityDownsampling = true;
     internal const double WheelZoomFactor = 1.25;
     internal const double MouseWheelDeltaPerStep = 120;
     internal const double MaximumZoomScale = 32;

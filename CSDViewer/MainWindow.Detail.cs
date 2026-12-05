@@ -26,7 +26,7 @@ public partial class MainWindow
     private void ScheduleDetailRender(bool isInteracting = false)
     {
         CancelDetailRender();
-        if (isBusy || IsShowingPageThumbnails || fittedPage is null)
+        if (isClosed || isBusy || IsShowingPageThumbnails || fittedPage is null || IsPageTurnDetailHeld)
             return;
 
         UpdateBitmapScaling(isInteracting);

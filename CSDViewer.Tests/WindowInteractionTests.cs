@@ -15,16 +15,67 @@ public class WindowInteractionTests
     public Task TrayMenu_DisplaysTheDefaultAndTogglesQualityBothWays() => RunWithWindow(_ =>
     {
         bool highQuality = ViewerSettings.DefaultHighQualityDownsampling;
-        using var tray = new TrayIcon(() => { }, () => highQuality = !highQuality, () => { });
+        using var tray = new TrayIcon(() => { }, () => highQuality = !highQuality, () => true, () => { });
         var menu = (Forms.ContextMenuStrip)typeof(TrayIcon).GetField("_menu", BindingFlags.Instance | BindingFlags.NonPublic)!
             .GetValue(tray)!;
         var item = Assert.IsType<Forms.ToolStripMenuItem>(menu.Items["TrayToggleDownsamplingQualityMenuItem"]);
 
-        Assert.Contains("LowQuality", item.Text);
-        item.PerformClick();
         Assert.Contains("HighQuality", item.Text);
         item.PerformClick();
         Assert.Contains("LowQuality", item.Text);
+        item.PerformClick();
+        Assert.Contains("HighQuality", item.Text);
+    });
+
+    [Fact]
+    public Task TrayMenu_DefaultsToThumbnailsAndTogglesBothWays() => RunWithWindow(_ =>
+    {
+        bool useThumbnails = ViewerSettings.DefaultUseThumbnailsDuringPageTurn;
+        using var tray = new TrayIcon(() => { }, () => true, () => useThumbnails = !useThumbnails, () => { });
+        var menu = (Forms.ContextMenuStrip)typeof(TrayIcon).GetField("_menu", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(tray)!;
+        var item = Assert.IsType<Forms.ToolStripMenuItem>(menu.Items["TrayTogglePageTurnThumbnailsMenuItem"]);
+
+        Assert.Contains("サムネイル", item.Text);
+        item.PerformClick();
+        Assert.Contains("通常画質", item.Text);
+        item.PerformClick();
+        Assert.Contains("サムネイル", item.Text);
+    });
+
+    [Theory]
+    [InlineData(Key.PageUp)]
+    [InlineData(Key.PageDown)]
+    public Task PageTurning_UsesThumbnailsOnlyAfterTheHoldThreshold(Key key) => RunWithWindow(window =>
+    {
+        const int start = int.MaxValue - 100;
+        int threshold = ViewerSettings.ThumbnailPageTurnHoldMilliseconds;
+
+        // メッセージ時刻の桁あふれをまたぎ、しきい値の直前と到達時を検証する。
+        var initial = window.TrackPageTurnKey(key, isRepeat: false, start);
+        Assert.False(initial.UseThumbnail);
+        Assert.False(window.TrackPageTurnKey(key, isRepeat: true, unchecked(start + threshold - 1)).UseThumbnail);
+        var held = window.TrackPageTurnKey(key, isRepeat: true, unchecked(start + threshold));
+        Assert.True(held.UseThumbnail);
+        Assert.Equal(initial.KeyRelease, held.KeyRelease);
+
+        var keyUp = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window),
+            unchecked(start + threshold + 1), key) { RoutedEvent = Keyboard.PreviewKeyUpEvent };
+        window.RaiseEvent(keyUp);
+        Assert.True(held.KeyRelease.IsCancellationRequested);
+        Assert.False(window.TrackPageTurnKey(key, isRepeat: true, unchecked(start + threshold + 2)).UseThumbnail);
+    });
+
+    [Fact]
+    public Task PageTurning_DisablingThumbnailsEndsAnActiveHold() => RunWithWindow(window =>
+    {
+        var hold = window.TrackPageTurnKey(Key.PageDown, isRepeat: false, timestamp: 0);
+        window.SetPageTurnThumbnails(false);
+
+        Assert.True(hold.KeyRelease.IsCancellationRequested);
+        Assert.False(window.TrackPageTurnKey(Key.PageDown, isRepeat: false, timestamp: 1).KeyRelease.CanBeCanceled);
+        Assert.False(window.TrackPageTurnKey(Key.PageDown, isRepeat: true,
+            timestamp: ViewerSettings.ThumbnailPageTurnHoldMilliseconds + 1).UseThumbnail);
     });
 
     [Theory]
@@ -45,13 +96,12 @@ public class WindowInteractionTests
         // SDKに依存せず、実ウィンドウのDPIで拡大と縮小の両方を検証する。
         typeof(MainWindow).GetMethod("ShowPage", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(window, [new RenderedPage(bitmap, pageSize, ViewerSettings.ReferenceDpi), 0, false]);
-        Assert.Equal(lowQualityMode, RenderOptions.GetBitmapScalingMode(image));
-
-        window.SetDownsamplingQuality(true);
         Assert.Equal(highQualityMode, RenderOptions.GetBitmapScalingMode(image));
+
         window.SetDownsamplingQuality(false);
         Assert.Equal(lowQualityMode, RenderOptions.GetBitmapScalingMode(image));
         window.SetDownsamplingQuality(true);
+        Assert.Equal(highQualityMode, RenderOptions.GetBitmapScalingMode(image));
 
         var wheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, 120)
         {

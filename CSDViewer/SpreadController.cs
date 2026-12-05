@@ -142,14 +142,14 @@ internal sealed class SpreadController
             syncTimer.Start();
     }
 
-    internal async Task NavigateAsync(MainWindow source, int step, bool moveFile)
+    internal async Task NavigateAsync(MainWindow source, int step, bool moveFile, PageTurnOptions pageTurn = default)
     {
         if (!CanInteract(source))
             return;
 
         if (GetPartner(source) is not { } partner)
         {
-            await source.NavigateLocallyAsync(step, moveFile);
+            await source.NavigateLocallyAsync(step, moveFile, pageTurn);
             return;
         }
 
@@ -159,7 +159,8 @@ internal sealed class SpreadController
         try
         {
             // 先頭や末尾に達した側はそのままにし、移動できる側だけを進める。
-            await Task.WhenAll(source.NavigateLocallyAsync(step, moveFile), partner.NavigateLocallyAsync(step, moveFile));
+            await Task.WhenAll(source.NavigateLocallyAsync(step, moveFile, pageTurn),
+                partner.NavigateLocallyAsync(step, moveFile, pageTurn));
         }
         finally
         {

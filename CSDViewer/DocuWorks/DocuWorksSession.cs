@@ -56,10 +56,23 @@ internal sealed class DocuWorksSession : IDisposable
         }
     });
 
-    internal Task<RenderedPage> RenderPreviewPageAsync(int page) => RunAsync(() =>
+    internal Task<RenderedPage> RenderPreviewPageAsync(int page, bool useThumbnail) => RunAsync(() =>
     {
         var activeDocument = ActiveDocument;
         Size referenceSize = activeDocument.GetPageReferenceSize(page);
+        if (useThumbnail)
+        {
+            try
+            {
+                // サムネイルは描画DPIを指定して取得する画像ではない。
+                return new RenderedPage(activeDocument.ReadThumbnail(page, CancellationToken.None), referenceSize, RenderedPage.UnspecifiedDpi);
+            }
+            catch (Exception error) when (error is IOException or NotSupportedException or EntryPointNotFoundException)
+            {
+                // サムネイルが取得できないページも、通常の描画で表示する。
+            }
+        }
+
         const int dpi = ViewerSettings.PageTurnPreviewDpi;
         return new RenderedPage(activeDocument.RenderPage(page, dpi), referenceSize, dpi);
     });
@@ -162,4 +175,7 @@ internal sealed class DocuWorksSession : IDisposable
     }
 }
 
-internal sealed record RenderedPage(BitmapSource Image, Size ReferenceSize, int Dpi);
+internal sealed record RenderedPage(BitmapSource Image, Size ReferenceSize, int Dpi)
+{
+    internal const int UnspecifiedDpi = 0;
+}
