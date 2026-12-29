@@ -204,16 +204,6 @@
                     </ToggleButton.ToolTip>
                 </ToggleButton>
             </StackPanel>
-            <Button x:Name="RotateRightButton" Click="RotateRightButton_Click"
-                    AutomationProperties.Name="右へ90度回転" AutomationProperties.AcceleratorKey="R"
-                    MinWidth="0" MinHeight="0" Height="{x:Static local:ViewerSettings.ToolbarButtonHeight}"
-                    Margin="{x:Static local:ViewerSettings.ToolbarButtonMargin}"
-                    Padding="{x:Static local:ViewerSettings.ToolbarButtonPadding}">
-                <local:ToolbarIcon Glyph="&#xE7AD;" />
-                <Button.ToolTip>
-                    <ToolTip FontSize="{x:Static local:ViewerSettings.UiFontSize}" Content="表示中のページを右へ90度回転 (R)" />
-                </Button.ToolTip>
-            </Button>
             <Button x:Name="RotateLeftButton" Click="RotateLeftButton_Click"
                     AutomationProperties.Name="左へ90度回転" AutomationProperties.AcceleratorKey="L"
                     MinWidth="0" MinHeight="0" Height="{x:Static local:ViewerSettings.ToolbarButtonHeight}"
@@ -226,6 +216,16 @@
                 </local:ToolbarIcon>
                 <Button.ToolTip>
                     <ToolTip FontSize="{x:Static local:ViewerSettings.UiFontSize}" Content="表示中のページを左へ90度回転 (L)" />
+                </Button.ToolTip>
+            </Button>
+            <Button x:Name="RotateRightButton" Click="RotateRightButton_Click"
+                    AutomationProperties.Name="右へ90度回転" AutomationProperties.AcceleratorKey="R"
+                    MinWidth="0" MinHeight="0" Height="{x:Static local:ViewerSettings.ToolbarButtonHeight}"
+                    Margin="{x:Static local:ViewerSettings.ToolbarButtonMargin}"
+                    Padding="{x:Static local:ViewerSettings.ToolbarButtonPadding}">
+                <local:ToolbarIcon Glyph="&#xE7AD;" />
+                <Button.ToolTip>
+                    <ToolTip FontSize="{x:Static local:ViewerSettings.UiFontSize}" Content="表示中のページを右へ90度回転 (R)" />
                 </Button.ToolTip>
             </Button>
             <Button x:Name="PreviousPageButton" Command="NavigationCommands.PreviousPage"
